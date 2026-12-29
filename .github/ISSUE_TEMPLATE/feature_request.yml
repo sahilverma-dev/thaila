@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest an improvement or new capability for Thaila
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea that would make Thaila smoother or more useful? Share it below.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow
+      description: Describe the workflow gap or friction you are running into.
+      placeholder: When dragging files between apps, I often need to...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How would you like Thaila to behave?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or alternative designs you've thought about.
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add mockups, references, or screenshots if relevant.
+    validations:
+      required: false

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Beta Releases & Downloads
+    url: https://github.com/sahilverma-dev/thaila/releases
+    about: Download the latest Thaila beta DMG and view release notes.

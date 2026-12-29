@@ -1,0 +1,84 @@
+name: Bug report
+description: Report a bug or unexpected behavior in Thaila
+title: "[Bug]: "
+labels: ["bug", "beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Thaila Beta! Please fill out the details below so we can reproduce and fix the issue quickly.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+      placeholder: Describe what went wrong...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps to trigger the behavior.
+      placeholder: |
+        1. Drag files from Finder...
+        2. Drop them onto the floating box...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Thaila version
+      placeholder: e.g. 1.0.0-beta.1
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version & Mac model
+      placeholder: e.g. macOS 26.x on Apple Silicon (M2)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: activation_mode
+    attributes:
+      label: Show Drop Area setting
+      options:
+        - Shake While Dragging
+        - Automatically on File Drag
+        - Manual Only
+    validations:
+      required: false
+
+  - type: dropdown
+    id: visibility_mode
+    attributes:
+      label: Keep Drop Area Visible setting
+      options:
+        - Until Files Are Dragged Out
+        - Keep Files After Dragging Out
+        - Always Visible
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Screenshots, recordings, or extra context
+      description: Drag and drop screenshots or short screen recordings here if helpful.
+    validations:
+      required: false
