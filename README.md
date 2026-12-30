@@ -22,9 +22,11 @@
 
 ## Download (Beta)
 
-1. Grab the latest `Thaila-1.0.0.dmg` from [GitHub Releases](https://github.com/sahilverma-dev/thaila/releases).
+1. Grab the latest `Thaila-1.0.0-beta.2.dmg` from [GitHub Releases](https://github.com/sahilverma-dev/thaila/releases).
 2. Open the DMG and drag **Thaila.app** into **Applications**.
-3. Because the beta build is ad-hoc signed (not yet notarized), open it once via **Right-Click → Open** or remove the quarantine flag:
+3. Try opening **Thaila** once. Because Thaila is an independent open-source app and is not signed with a paid Apple Developer certificate, macOS Gatekeeper will block the first launch.
+4. Open **System Settings → Privacy & Security**, scroll down to the **Security** section, click **Open Anyway** next to *"Thaila was blocked to protect your Mac"*, and confirm **Open**.
+5. *(Optional Terminal alternative)* Remove the quarantine flag directly:
 
    ```sh
    xattr -dr com.apple.quarantine /Applications/Thaila.app
