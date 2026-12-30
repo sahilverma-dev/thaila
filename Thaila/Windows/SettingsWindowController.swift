@@ -39,11 +39,62 @@ final class SettingsWindowController: NSWindowController {
         fatalError("init(coder:) has not been implemented")
     }
 
+    private static let sidebarMinWidth: CGFloat = 190
+    private static let sidebarMaxWidth: CGFloat = 250
+
     func present(section: SettingsView.SettingsSection = .general) {
         navigation.section = section
         guard let window else { return }
         showWindow(nil)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async { [weak self] in
+            self?.enforceSidebarConstraints()
+        }
+    }
+
+    /// Enforces hard min/max width and non-collapsibility on the underlying
+    /// `NSSplitViewController` sidebar item backing SwiftUI's `NavigationSplitView`.
+    private func enforceSidebarConstraints() {
+        guard let rootView = window?.contentView else { return }
+        if let splitController = findSplitViewController(in: window?.contentViewController),
+           let sidebarItem = splitController.splitViewItems.first {
+            sidebarItem.minimumThickness = Self.sidebarMinWidth
+            sidebarItem.maximumThickness = Self.sidebarMaxWidth
+            sidebarItem.canCollapse = false
+        }
+        if let splitView = findSplitView(in: rootView),
+           let sidebar = splitView.arrangedSubviews.first {
+            let width = sidebar.frame.width
+            if width < Self.sidebarMinWidth || width > Self.sidebarMaxWidth {
+                let clamped = min(max(width, Self.sidebarMinWidth), Self.sidebarMaxWidth)
+                splitView.setPosition(clamped, ofDividerAt: 0)
+            }
+        }
+    }
+
+    private func findSplitViewController(in controller: NSViewController?) -> NSSplitViewController? {
+        guard let controller else { return nil }
+        if let split = controller as? NSSplitViewController {
+            return split
+        }
+        for child in controller.children {
+            if let found = findSplitViewController(in: child) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    private func findSplitView(in view: NSView) -> NSSplitView? {
+        if let split = view as? NSSplitView {
+            return split
+        }
+        for subview in view.subviews {
+            if let found = findSplitView(in: subview) {
+                return found
+            }
+        }
+        return nil
     }
 }

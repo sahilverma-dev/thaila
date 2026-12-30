@@ -81,7 +81,8 @@ struct SettingsView: View {
                 }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
+            .frame(minWidth: 190, maxWidth: 250)
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 250)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
