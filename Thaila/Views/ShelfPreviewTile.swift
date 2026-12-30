@@ -148,18 +148,22 @@ struct ShelfItemTile: View {
     private var visual: some View {
         switch style {
         case .hero:
-            AsyncPreviewImage(item: item, maxPixel: 640)
-                .frame(maxWidth: 88, maxHeight: 88)
-                .padding(12)
+            AsyncPreviewImage(item: item, maxPixel: 512)
+                .frame(maxWidth: 94, maxHeight: 84)
+                .clipShape(RoundedRectangle(cornerRadius: item.groupKind == .images ? 10 : 4, style: .continuous))
+                .overlay {
+                    if item.groupKind == .images {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75)
+                    }
+                }
+                .padding(8)
                 .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(backgroundColor)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(isSelected ? Color.accentColor.opacity(0.26) : (isHovered ? Color.white.opacity(0.06) : Color.clear))
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(borderColor, lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.22), radius: 10, y: 5)
+                .shadow(color: .black.opacity(0.32), radius: 8, y: 4)
+                .scaleEffect(isHovered ? 1.03 : 1.0)
 
         case .grid:
             VStack(spacing: 8) {
@@ -200,17 +204,6 @@ struct ShelfItemTile: View {
             return Color.accentColor
         }
         return isHovered ? Color.white.opacity(0.06) : Color.clear
-    }
-
-    private var backgroundColor: Color {
-        if isSelected {
-            return Color.accentColor.opacity(0.24)
-        }
-        return Color.primary.opacity(isHovered ? 0.10 : 0.045)
-    }
-
-    private var borderColor: Color {
-        isSelected ? Color.accentColor.opacity(0.6) : Color.primary.opacity(isHovered ? 0.12 : 0.06)
     }
 }
 
@@ -302,65 +295,112 @@ struct ShelfExpandedListRow: View {
     }
 }
 
-struct ShelfGroupPreviewTile: View {
-    let group: ShelfGroup
+/// Compact fanned stack preview for multi-file shelves (both single-type and
+/// mixed-type collections). Picks representative items across groups so every
+/// file kind in the shelf is visible in the fan without nested boxes or clipping.
+struct ShelfCollectionStackView: View {
+    let items: [ShelfItem]
+    let groups: [ShelfGroup]
     let onOpen: () -> Void
     var onDragOutBegan: () -> Void = {}
     var onDragOutCompleted: ([ShelfItem], Bool) -> Void = { _, _ in }
 
     @State private var isHovered = false
 
-    var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                ForEach(Array(group.items.prefix(3).enumerated().reversed()), id: \.offset) { entry in
-                    let reverseIndex = min(2, group.items.prefix(3).count - 1) - entry.offset
-                    let item = entry.element
-                    AsyncPreviewImage(item: item, maxPixel: 256)
-                        .frame(width: 42, height: 42)
-                        .padding(3)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color.primary.opacity(0.08))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                        )
-                        .rotationEffect(.degrees(Double(reverseIndex - 1) * 7))
-                        .offset(x: CGFloat(reverseIndex - 1) * 12, y: CGFloat(reverseIndex) * 2)
-                        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
-                }
-            }
-            .frame(width: 96, height: 54)
-
-            VStack(spacing: 1) {
-                Text(group.kind.displayName)
-                    .font(.system(size: 12, weight: .semibold))
-                Text(group.tickerTitle)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+    private var previewItems: [ShelfItem] {
+        guard items.count > 1 else { return items }
+        if groups.count <= 1 {
+            return Array(items.prefix(4))
+        }
+        // Interleave one representative item from each group first so mixed
+        // file types (e.g. images + PDFs) all appear in the stack.
+        var picked: [ShelfItem] = []
+        var usedIDs = Set<UUID>()
+        for group in groups {
+            if let first = group.items.first, picked.count < 4 {
+                picked.append(first)
+                usedIDs.insert(first.id)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 100)
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        for item in items where picked.count < 4 && !usedIDs.contains(item.id) {
+            picked.append(item)
+            usedIDs.insert(item.id)
+        }
+        return picked
+    }
+
+    var body: some View {
+        let stack = previewItems
+        let count = stack.count
+        ZStack {
+            ForEach(Array(stack.enumerated().reversed()), id: \.element.id) { index, item in
+                let layout = cardLayout(index: index, count: count)
+                stackCard(for: item)
+                    .rotationEffect(.degrees(layout.angle * (isHovered ? 1.18 : 1.0)))
+                    .offset(
+                        x: layout.offsetX * (isHovered ? 1.14 : 1.0),
+                        y: layout.offsetY
+                    )
+                    .scaleEffect(layout.scale)
+            }
+        }
+        .frame(width: 144, height: 100)
+        .scaleEffect(isHovered ? 1.03 : 1.0)
+        .contentShape(Rectangle())
         .allowsHitTesting(false)
         .overlay(
             GroupInteraction(
-                tooltip: "Drag out to move all \(group.tickerTitle) · Click to expand",
+                tooltip: "Drag out all \(items.count) files · Click to expand",
                 onHoverChange: { isHovered = $0 },
                 onClick: onOpen,
-                onDragItems: { group.items },
+                onDragItems: { items },
                 onDragOutBegan: onDragOutBegan,
                 onDragOutCompleted: onDragOutCompleted
             )
         )
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
-        .scaleEffect(isHovered ? 1.015 : 1.0)
-        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .animation(.spring(response: 0.24, dampingFraction: 0.78), value: isHovered)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(group.kind.displayName), \(group.tickerTitle). Drag out or click to expand.")
+        .accessibilityLabel("\(items.count) files. Drag out or click to expand.")
+    }
+
+    @ViewBuilder
+    private func stackCard(for item: ShelfItem) -> some View {
+        if item.groupKind == .images {
+            AsyncPreviewImage(item: item, maxPixel: 256)
+                .frame(maxWidth: 80, maxHeight: 68)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.75)
+                )
+                .shadow(color: .black.opacity(0.42), radius: 6, y: 3)
+        } else {
+            AsyncPreviewImage(item: item, maxPixel: 256)
+                .frame(width: 64, height: 64)
+                .shadow(color: .black.opacity(0.38), radius: 6, y: 3)
+        }
+    }
+
+    private func cardLayout(index: Int, count: Int) -> (angle: Double, offsetX: CGFloat, offsetY: CGFloat, scale: CGFloat) {
+        // Index 0 is the frontmost card; higher indices sit behind it.
+        switch count {
+        case 2:
+            return index == 0
+                ? (angle: 2.5, offsetX: 8, offsetY: 2, scale: 1.0)
+                : (angle: -8.0, offsetX: -12, offsetY: -3, scale: 0.94)
+        case 3:
+            switch index {
+            case 0: return (angle: 0.0, offsetX: 0, offsetY: 4, scale: 1.0)
+            case 1: return (angle: -9.5, offsetX: -16, offsetY: -2, scale: 0.93)
+            default: return (angle: 9.0, offsetX: 16, offsetY: -1, scale: 0.93)
+            }
+        default:
+            switch index {
+            case 0: return (angle: 0.0, offsetX: 0, offsetY: 5, scale: 1.0)
+            case 1: return (angle: -8.5, offsetX: -15, offsetY: 0, scale: 0.94)
+            case 2: return (angle: 8.5, offsetX: 15, offsetY: -1, scale: 0.94)
+            default: return (angle: -14.0, offsetX: -24, offsetY: -5, scale: 0.88)
+            }
+        }
     }
 }

@@ -371,38 +371,13 @@ struct ShelfPanelView: View {
     }
 
     private var groupOverview: some View {
-        let groups = store.groups
-        return Group {
-            if groups.count == 1 {
-                ShelfGroupPreviewTile(
-                    group: groups[0],
-                    onOpen: { store.selectGroup(groups[0].kind) },
-                    onDragOutBegan: onDragOutBegan,
-                    onDragOutCompleted: onDragOutCompleted
-                )
-                .frame(maxWidth: 164)
-            } else {
-                ScrollView {
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 146), spacing: 12)],
-                        spacing: 12
-                    ) {
-                        ForEach(groups) { group in
-                            ShelfGroupPreviewTile(
-                                group: group,
-                                onOpen: { store.selectGroup(group.kind) },
-                                onDragOutBegan: onDragOutBegan,
-                                onDragOutCompleted: onDragOutCompleted
-                            )
-                        }
-                    }
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 4)
-                    .background(WindowDragHandle())
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
+        ShelfCollectionStackView(
+            items: store.activeShelf.items,
+            groups: store.groups,
+            onOpen: { store.expandCollection() },
+            onDragOutBegan: onDragOutBegan,
+            onDragOutCompleted: onDragOutCompleted
+        )
     }
 
     // MARK: - Ticker
