@@ -12,7 +12,9 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
     var onOpenSettings: ((SettingsView.SettingsSection) -> Void)?
 
     private var keyMonitor: Any?
+    private var globalClickMonitor: Any?
     private var appResignObserver: NSObjectProtocol?
+    private var workspaceActivateObserver: NSObjectProtocol?
     private var previewURLs: [URL] = []
     private var actionMenu: ThailaActionMenu?
     private var isShowingActionMenu = false
@@ -80,6 +82,7 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
             )
         )
         container.onDrop = { [weak self] items in
+            self?.openedForDrag = false
             self?.store.add(items)
         }
         container.onTargetingChange = { [weak self] targeted in
@@ -102,12 +105,31 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
         .store(in: &cancellables)
 
         installKeyMonitor()
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] _ in
+            guard let self, let panel = self.window, panel.isVisible else { return }
+            let location = NSEvent.mouseLocation
+            if !panel.frame.contains(location) {
+                self.handleFocusLoss(fromOutsideInteraction: true)
+            }
+        }
         appResignObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
             self?.handleFocusLoss()
+        }
+        workspaceActivateObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            if app?.bundleIdentifier != Bundle.main.bundleIdentifier {
+                self?.handleFocusLoss(fromOutsideInteraction: true)
+            }
         }
     }
 
@@ -119,8 +141,14 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
         if let keyMonitor {
             NSEvent.removeMonitor(keyMonitor)
         }
+        if let globalClickMonitor {
+            NSEvent.removeMonitor(globalClickMonitor)
+        }
         if let appResignObserver {
             NotificationCenter.default.removeObserver(appResignObserver)
+        }
+        if let workspaceActivateObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceActivateObserver)
         }
     }
 
@@ -218,21 +246,26 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
     }
 
     func applyVisibilityPreferenceIfNeeded() {
-        handleFocusLoss()
+        handleFocusLoss(clearIfConfigured: false)
     }
 
-    private func handleFocusLoss() {
+    private func handleFocusLoss(fromOutsideInteraction: Bool = false, clearIfConfigured: Bool = true) {
         DispatchQueue.main.async { [weak self] in
             guard let self, let panel = self.window, panel.isVisible else { return }
-            guard !panel.isKeyWindow else { return }
-            guard !self.isShowingActionMenu, !self.openedForDrag, !self.isDraggingOut else { return }
-            guard (NSEvent.pressedMouseButtons & 1) == 0 else { return }
+            if !fromOutsideInteraction {
+                guard !panel.isKeyWindow else { return }
+            }
+            guard !self.isShowingActionMenu,
+                  !self.openedForDrag,
+                  !self.isDraggingOut,
+                  !self.store.isDropTargeted else { return }
             if QLPreviewPanel.sharedPreviewPanelExists(),
                let ql = QLPreviewPanel.shared(),
                ql.isVisible {
                 return
             }
-            if ThailaPreferences.clearFilesOnFocusLoss,
+            if clearIfConfigured,
+               ThailaPreferences.clearFilesOnFocusLoss,
                !self.store.isActiveShelfCustomSaved,
                !self.store.activeShelf.items.isEmpty {
                 self.store.clearActive()
