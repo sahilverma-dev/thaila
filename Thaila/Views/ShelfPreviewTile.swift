@@ -207,9 +207,48 @@ struct ShelfItemTile: View {
     }
 }
 
+private struct AsyncListMetadataColumn: View {
+    let item: ShelfItem
+    let isSelected: Bool
+
+    @State private var metadata: ShelfItemMetadata?
+
+    var body: some View {
+        let resolved = metadata ?? ShelfMetadataCache.shared.cachedMetadata(for: item)
+        VStack(alignment: .trailing, spacing: 1) {
+            Text(resolved?.primaryMeta(for: item) ?? item.subtitle)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(Color.white.opacity(isSelected ? 0.92 : 0.56))
+                .lineLimit(1)
+            if let secondary = resolved?.secondaryMeta(for: item) {
+                Text(secondary)
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(isSelected ? 0.78 : 0.36))
+                    .lineLimit(1)
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .task(id: taskID) {
+            if let cached = ShelfMetadataCache.shared.cachedMetadata(for: item) {
+                metadata = cached
+                return
+            }
+            ShelfMetadataCache.shared.loadMetadata(for: item) { value in
+                metadata = value
+            }
+        }
+    }
+
+    private var taskID: String {
+        "\(item.id.uuidString)#\(item.localFileURL?.path ?? "")"
+    }
+}
+
 struct ShelfExpandedListRow: View {
     @ObservedObject var store: ShelfStore
     let item: ShelfItem
+    var roundTopCorners: Bool = true
+    var roundBottomCorners: Bool = true
     var onQuickLook: ([URL]) -> Void
     var onDragOutBegan: () -> Void = {}
     var onDragOutCompleted: ([ShelfItem], Bool) -> Void = { _, _ in }
@@ -221,32 +260,37 @@ struct ShelfExpandedListRow: View {
     }
 
     var body: some View {
+        let topRadius: CGFloat = (isSelected && !roundTopCorners) ? 0 : 8
+        let bottomRadius: CGFloat = (isSelected && !roundBottomCorners) ? 0 : 8
+
         HStack(spacing: 10) {
-            AsyncPreviewImage(item: item, maxPixel: 160)
-                .frame(width: 38, height: 28)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+            AsyncPreviewImage(item: item, maxPixel: 96)
+                .frame(width: item.groupKind == .images ? 22 : 20, height: item.groupKind == .images ? 18 : 20)
+                .clipShape(RoundedRectangle(cornerRadius: item.groupKind == .images ? 3 : 2, style: .continuous))
+                .frame(width: 24, height: 22)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.92))
-                AsyncItemMetadataText(item: item)
-                    .font(.system(size: 10.5, weight: .regular))
-                    .lineLimit(1)
-                    .foregroundStyle(Color.white.opacity(isSelected ? 0.88 : 0.48))
-            }
+            Text(item.title)
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.90))
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 10)
+
+            AsyncListMetadataColumn(item: item, isSelected: isSelected)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(isSelected ? Color.accentColor : (isHovered ? Color.white.opacity(0.06) : Color.clear))
+            UnevenRoundedRectangle(
+                topLeadingRadius: topRadius,
+                bottomLeadingRadius: bottomRadius,
+                bottomTrailingRadius: bottomRadius,
+                topTrailingRadius: topRadius,
+                style: .continuous
+            )
+            .fill(isSelected ? Color.accentColor : (isHovered ? Color.white.opacity(0.06) : Color.clear))
         )
         .allowsHitTesting(false)
         .overlay(

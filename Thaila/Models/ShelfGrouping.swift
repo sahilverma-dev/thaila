@@ -222,12 +222,54 @@ final class ShelfThumbnailCache {
 struct ShelfItemMetadata: Equatable {
     let byteCount: Int64
     let pixelSize: CGSize?
+    let pageCount: Int?
     let isDirectory: Bool
     let directoryItemCount: Int?
     let fileExtension: String?
 
     var formattedSize: String {
         ShelfByteFormatter.string(fromByteCount: byteCount)
+    }
+
+    func primaryMeta(for item: ShelfItem) -> String {
+        switch item.kind {
+        case .file, .image:
+            if isDirectory {
+                return "Folder"
+            }
+            return formattedSize
+        case .link(let urlString):
+            return URL(string: urlString)?.host ?? "Link"
+        case .text(let text):
+            let count = text.count
+            return "\(count) char\(count == 1 ? "" : "s")"
+        }
+    }
+
+    func secondaryMeta(for item: ShelfItem) -> String? {
+        switch item.kind {
+        case .file, .image:
+            if isDirectory {
+                if let count = directoryItemCount {
+                    return "\(count) item\(count == 1 ? "" : "s")"
+                }
+                return nil
+            }
+            if let pixelSize, pixelSize.width > 0, pixelSize.height > 0 {
+                return "\(Int(pixelSize.width))×\(Int(pixelSize.height))"
+            }
+            if let pageCount, pageCount > 0 {
+                return "\(pageCount) page\(pageCount == 1 ? "" : "s")"
+            }
+            if let ext = fileExtension, !ext.isEmpty {
+                return ext.uppercased()
+            }
+            return nil
+        case .link:
+            return "Web Link"
+        case .text:
+            return "Text"
+        }
     }
 
     func summary(for item: ShelfItem) -> String {
@@ -241,6 +283,9 @@ struct ShelfItemMetadata: Equatable {
             }
             if let pixelSize, pixelSize.width > 0, pixelSize.height > 0 {
                 return "\(formattedSize) · \(Int(pixelSize.width))×\(Int(pixelSize.height))"
+            }
+            if let pageCount, pageCount > 0 {
+                return "\(formattedSize) · \(pageCount) page\(pageCount == 1 ? "" : "s")"
             }
             if let ext = fileExtension, !ext.isEmpty {
                 return "\(formattedSize) · \(ext.uppercased())"
@@ -282,7 +327,7 @@ final class ShelfMetadataCache {
 
     func cachedMetadata(for item: ShelfItem) -> ShelfItemMetadata? {
         guard let url = item.localFileURL else {
-            return ShelfItemMetadata(byteCount: 0, pixelSize: nil, isDirectory: false, directoryItemCount: nil, fileExtension: nil)
+            return ShelfItemMetadata(byteCount: 0, pixelSize: nil, pageCount: nil, isDirectory: false, directoryItemCount: nil, fileExtension: nil)
         }
         return cache.object(forKey: url.path as NSString)?.value
     }
@@ -293,7 +338,7 @@ final class ShelfMetadataCache {
             return
         }
         guard let url = item.localFileURL else {
-            completion(ShelfItemMetadata(byteCount: 0, pixelSize: nil, isDirectory: false, directoryItemCount: nil, fileExtension: nil))
+            completion(ShelfItemMetadata(byteCount: 0, pixelSize: nil, pageCount: nil, isDirectory: false, directoryItemCount: nil, fileExtension: nil))
             return
         }
         let isImage = item.groupKind == .images
@@ -330,6 +375,7 @@ final class ShelfMetadataCache {
             return ShelfItemMetadata(
                 byteCount: 0,
                 pixelSize: nil,
+                pageCount: nil,
                 isDirectory: true,
                 directoryItemCount: count,
                 fileExtension: nil
@@ -351,9 +397,16 @@ final class ShelfMetadataCache {
             }
         }
         let ext = url.pathExtension.isEmpty ? nil : url.pathExtension
+        var pageCount: Int?
+        if ext?.lowercased() == "pdf",
+           let pdf = CGPDFDocument(url as CFURL),
+           pdf.numberOfPages > 0 {
+            pageCount = pdf.numberOfPages
+        }
         return ShelfItemMetadata(
             byteCount: bytes,
             pixelSize: pixelSize,
+            pageCount: pageCount,
             isDirectory: false,
             directoryItemCount: nil,
             fileExtension: ext

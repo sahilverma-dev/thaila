@@ -218,11 +218,15 @@ struct ShelfPanelView: View {
                         }
                     }
                 } else {
-                    LazyVStack(spacing: 4) {
-                        ForEach(items) { item in
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                            let prevSelected = index > 0 && store.selectedItemIDs.contains(items[index - 1].id)
+                            let nextSelected = index + 1 < items.count && store.selectedItemIDs.contains(items[index + 1].id)
                             ShelfExpandedListRow(
                                 store: store,
                                 item: item,
+                                roundTopCorners: !prevSelected,
+                                roundBottomCorners: !nextSelected,
                                 onQuickLook: onQuickLook,
                                 onDragOutBegan: onDragOutBegan,
                                 onDragOutCompleted: onDragOutCompleted
@@ -231,16 +235,16 @@ struct ShelfPanelView: View {
                     }
                 }
 
-                if hasLocalFiles {
+                if store.expandedViewMode == .grid && hasLocalFiles {
                     revealInFinderQuickAction
                         .padding(.leading, 18)
                         .padding(.top, 2)
                 }
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, store.expandedViewMode == .list ? 10 : 12)
             .padding(.top, 4)
-            .padding(.bottom, 16)
-            .frame(maxWidth: .infinity, minHeight: 236, alignment: .topLeading)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, minHeight: store.expandedViewMode == .list ? 356 : 236, alignment: .topLeading)
             .background(
                 WindowDragHandle {
                     if !store.selectedItemIDs.isEmpty {

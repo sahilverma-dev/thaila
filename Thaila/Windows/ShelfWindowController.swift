@@ -5,7 +5,8 @@ import SwiftUI
 
 final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPreviewPanelDataSource {
     private static let compactSize = NSSize(width: 196, height: 196)
-    private static let expandedSize = NSSize(width: 420, height: 300)
+    private static let expandedGridSize = NSSize(width: 420, height: 300)
+    private static let expandedListSize = NSSize(width: 420, height: 420)
 
     let store: ShelfStore
     var onOpenSettings: ((SettingsView.SettingsSection) -> Void)?
@@ -90,13 +91,15 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
         panel.contentView = container
         panel.invalidateShadow()
 
-        store.$isCollectionExpanded
-            .removeDuplicates()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] expanded in
-                self?.resizeForExpansion(expanded)
-            }
-            .store(in: &cancellables)
+        Publishers.CombineLatest(
+            store.$isCollectionExpanded.removeDuplicates(),
+            store.$expandedViewMode.removeDuplicates()
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] expanded, viewMode in
+            self?.resizeForExpansion(expanded, viewMode: viewMode)
+        }
+        .store(in: &cancellables)
 
         installKeyMonitor()
         appResignObserver = NotificationCenter.default.addObserver(
@@ -297,21 +300,29 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
         }
     }
 
-    private func resizeForExpansion(_ expanded: Bool) {
+    private func resizeForExpansion(_ expanded: Bool, viewMode: ExpandedViewMode) {
         guard let panel = window else { return }
         if expanded {
             panel.resizeIncrements = NSSize(width: 1, height: 1)
         } else {
             panel.contentAspectRatio = NSSize(width: 1, height: 1)
         }
-        let target = expanded ? Self.expandedSize : Self.compactSize
+        let target: NSSize
+        if expanded {
+            target = viewMode == .list ? Self.expandedListSize : Self.expandedGridSize
+        } else {
+            target = Self.compactSize
+        }
         let current = panel.frame
         guard abs(current.width - target.width) > 1 || abs(current.height - target.height) > 1 else { return }
         let margin: CGFloat = 12
-        var origin = NSPoint(
-            x: current.midX - target.width / 2,
-            y: current.midY - target.height / 2
-        )
+        // Anchor the top edge when resizing between expanded grid and list so
+        // the header controls stay under the user's cursor.
+        let originX = current.midX - target.width / 2
+        let originY = expanded && current.width > 300
+            ? current.maxY - target.height
+            : current.midY - target.height / 2
+        var origin = NSPoint(x: originX, y: originY)
         if let screen = panel.screen ?? NSScreen.main {
             let visible = screen.visibleFrame
             origin.x = min(max(origin.x, visible.minX + margin), visible.maxX - target.width - margin)
