@@ -52,7 +52,7 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
                 ShelfPanelView(
                     store: store,
                     onClose: { [weak self] in
-                        self?.hide()
+                        self?.closeByUser()
                     },
                     onQuickLook: { [weak self] urls in
                         self?.presentQuickLook(urls: urls)
@@ -300,6 +300,15 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
             NotificationCenter.default.post(name: .thailaPanelPositionChanged, object: nil)
         }
         applyConfiguredPosition(referencePoint: center)
+    }
+
+    /// Called when the user explicitly closes the drop area (close button,
+    /// Escape, or File → Close Shelf).
+    func closeByUser() {
+        if ThailaPreferences.clearFilesOnClose, !store.isActiveShelfCustomSaved {
+            store.clearActive()
+        }
+        hide()
     }
 
     func hide(animated: Bool = false) {
@@ -582,7 +591,7 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
                 return nil
             }
         case 53: // escape
-            hide()
+            closeByUser()
             return nil
         default:
             break

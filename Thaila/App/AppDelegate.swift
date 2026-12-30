@@ -230,7 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func hideShelfAction() {
-        shelfController.hide()
+        shelfController.closeByUser()
     }
 
     @objc private func toggleShelfAction() {

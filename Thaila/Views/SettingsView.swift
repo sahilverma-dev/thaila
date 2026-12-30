@@ -55,6 +55,7 @@ struct SettingsView: View {
     @State private var showOnLaunch = ThailaPreferences.showShelfOnLaunch
     @State private var activationMode = ThailaPreferences.dropActivationMode
     @State private var visibilityMode = ThailaPreferences.panelVisibilityMode
+    @State private var clearOnClose = ThailaPreferences.clearFilesOnClose
     @State private var panelPosition = ThailaPreferences.panelPosition
     @State private var confirmClear = false
     @State private var storageError: String?
@@ -166,10 +167,17 @@ struct SettingsView: View {
                     ThailaPreferences.panelVisibilityMode = newValue
                     NotificationCenter.default.post(name: .thailaVisibilityModeChanged, object: nil)
                 }
+
+                Toggle("Clear all files when closing drop area", isOn: $clearOnClose)
+                    .toggleStyle(.switch)
+                    .onChange(of: clearOnClose) { _, newValue in
+                        guard ThailaPreferences.clearFilesOnClose != newValue else { return }
+                        ThailaPreferences.clearFilesOnClose = newValue
+                    }
             } header: {
                 Text("Drop Area Behavior")
             } footer: {
-                Text("\(activationMode.subtitle) \(visibilityMode.subtitle)")
+                Text("\(activationMode.subtitle) \(visibilityMode.subtitle)\(clearOnClose ? " Temporary files are cleared automatically when you close the drop area (saved custom shelves are kept)." : "")")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -201,6 +209,10 @@ struct SettingsView: View {
             let latestVisibility = ThailaPreferences.panelVisibilityMode
             if visibilityMode != latestVisibility {
                 visibilityMode = latestVisibility
+            }
+            let latestClear = ThailaPreferences.clearFilesOnClose
+            if clearOnClose != latestClear {
+                clearOnClose = latestClear
             }
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }

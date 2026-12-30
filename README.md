@@ -42,7 +42,7 @@ On first launch, a short onboarding guide lets you pick how the drop area appear
   - **Shake While Dragging** — Wiggle the cursor while dragging files to summon the box beside the pointer (permission-free, no Accessibility prompt).
   - **Automatically on File Drag** — Pops up as soon as you start dragging files, images, or links.
   - **Manual Only** — Open only from the menu bar bag icon or your global shortcut.
-- **Configurable panel visibility** — Choose between **Until Files Are Dragged Out** *(default)*, **Keep Files After Dragging Out**, or **Always Visible**.
+- **Configurable panel visibility** — Choose between **Until Files Are Dragged Out** *(default)*, **Keep Files After Dragging Out**, or **Always Visible**, plus an optional **Clear all files when closing drop area** toggle.
 - **Temporary by default + saved custom shelves** — Regular dropped files stay in memory for your active session and are not saved across restarts. When you want to keep a collection long-term, save it via **Save as Custom Shelf…** and reopen it anytime from **Saved Shelves**.
 - **Configurable data directory** — Choose any local or synced folder under **Settings → Data → Storage** (with safe migration of saved custom shelves and images) or reset to `~/Library/Application Support/Thaila`.
 - **Automatic grouping & multi-select** — Multiple items group by type (Images, Documents, Videos, Folders, Links, Text, Audio, Archives, Files) with async background thumbnails. Drag a whole group directly out, or click to expand into a grid with `⌘`-click, `⇧`-click, and `⌘A` multi-selection.
