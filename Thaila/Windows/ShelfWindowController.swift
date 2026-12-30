@@ -226,6 +226,11 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
                ql.isVisible {
                 return
             }
+            if ThailaPreferences.clearFilesOnFocusLoss,
+               !self.store.isActiveShelfCustomSaved,
+               !self.store.activeShelf.items.isEmpty {
+                self.store.clearActive()
+            }
             switch ThailaPreferences.panelVisibilityMode {
             case .alwaysVisible:
                 break

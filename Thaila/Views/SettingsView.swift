@@ -55,6 +55,7 @@ struct SettingsView: View {
     @State private var showOnLaunch = ThailaPreferences.showShelfOnLaunch
     @State private var activationMode = ThailaPreferences.dropActivationMode
     @State private var visibilityMode = ThailaPreferences.panelVisibilityMode
+    @State private var clearOnFocusLoss = ThailaPreferences.clearFilesOnFocusLoss
     @State private var panelPosition = ThailaPreferences.panelPosition
     @State private var confirmClear = false
     @State private var storageError: String?
@@ -165,10 +166,18 @@ struct SettingsView: View {
                     ThailaPreferences.panelVisibilityMode = newValue
                     NotificationCenter.default.post(name: .thailaVisibilityModeChanged, object: nil)
                 }
+
+                Toggle("Clear all files when drop area loses focus", isOn: $clearOnFocusLoss)
+                    .toggleStyle(.switch)
+                    .onChange(of: clearOnFocusLoss) { _, newValue in
+                        guard ThailaPreferences.clearFilesOnFocusLoss != newValue else { return }
+                        ThailaPreferences.clearFilesOnFocusLoss = newValue
+                        NotificationCenter.default.post(name: .thailaVisibilityModeChanged, object: nil)
+                    }
             } header: {
                 Text("Drop Area Behavior")
             } footer: {
-                Text("\(activationMode.subtitle) \(visibilityMode.subtitle)")
+                Text("\(activationMode.subtitle) \(visibilityMode.subtitle)\(clearOnFocusLoss ? " Temporary files are cleared automatically whenever the drop area loses focus (saved custom shelves are kept)." : "")")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -200,6 +209,10 @@ struct SettingsView: View {
             let latestVisibility = ThailaPreferences.panelVisibilityMode
             if visibilityMode != latestVisibility {
                 visibilityMode = latestVisibility
+            }
+            let latestClear = ThailaPreferences.clearFilesOnFocusLoss
+            if clearOnFocusLoss != latestClear {
+                clearOnFocusLoss = latestClear
             }
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
