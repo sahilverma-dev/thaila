@@ -135,7 +135,6 @@ enum ThailaPreferences {
     static let shakeToShowKey = "shakeToShowShelf"
     static let dropActivationModeKey = "dropActivationMode"
     static let panelVisibilityModeKey = "panelVisibilityMode"
-    static let clearFilesOnFocusLossKey = "clearFilesOnFocusLoss"
     static let expandedViewModeKey = "expandedViewMode"
     static let hasCompletedOnboardingKey = "hasCompletedOnboarding"
     static let dataDirectoryPathKey = "dataDirectoryPath"
@@ -190,11 +189,6 @@ enum ThailaPreferences {
         set {
             UserDefaults.standard.set(newValue.rawValue, forKey: panelVisibilityModeKey)
         }
-    }
-
-    static var clearFilesOnFocusLoss: Bool {
-        get { UserDefaults.standard.bool(forKey: clearFilesOnFocusLossKey) }
-        set { UserDefaults.standard.set(newValue, forKey: clearFilesOnFocusLossKey) }
     }
 
     static var expandedViewMode: ExpandedViewMode {

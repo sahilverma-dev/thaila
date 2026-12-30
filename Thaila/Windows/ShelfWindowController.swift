@@ -246,10 +246,10 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
     }
 
     func applyVisibilityPreferenceIfNeeded() {
-        handleFocusLoss(clearIfConfigured: false)
+        handleFocusLoss()
     }
 
-    private func handleFocusLoss(fromOutsideInteraction: Bool = false, clearIfConfigured: Bool = true) {
+    private func handleFocusLoss(fromOutsideInteraction: Bool = false) {
         DispatchQueue.main.async { [weak self] in
             guard let self, let panel = self.window, panel.isVisible else { return }
             if !fromOutsideInteraction {
@@ -263,12 +263,6 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
                let ql = QLPreviewPanel.shared(),
                ql.isVisible {
                 return
-            }
-            if clearIfConfigured,
-               ThailaPreferences.clearFilesOnFocusLoss,
-               !self.store.isActiveShelfCustomSaved,
-               !self.store.activeShelf.items.isEmpty {
-                self.store.clearActive()
             }
             switch ThailaPreferences.panelVisibilityMode {
             case .alwaysVisible:
