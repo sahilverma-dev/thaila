@@ -455,3 +455,65 @@ final class GroupInteractionView: NSView, NSDraggingSource {
         onDragOutCompleted?(items, droppedOutside)
     }
 }
+
+/// Transparent background handle that lets the user drag the floating box from
+/// empty areas (header space, margins, empty drop box, or blank space around
+/// expanded tiles) without enabling `isMovableByWindowBackground`, which would
+/// cause WindowServer to hijack drags started on expanded file tiles.
+struct WindowDragHandle: NSViewRepresentable {
+    var onEmptyClick: (() -> Void)? = nil
+
+    func makeNSView(context: Context) -> WindowDragHandleView {
+        let view = WindowDragHandleView()
+        view.onEmptyClick = onEmptyClick
+        return view
+    }
+
+    func updateNSView(_ nsView: WindowDragHandleView, context: Context) {
+        nsView.onEmptyClick = onEmptyClick
+    }
+}
+
+final class WindowDragHandleView: NSView {
+    var onEmptyClick: (() -> Void)?
+
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else {
+            onEmptyClick?()
+            return
+        }
+        let start = convert(event.locationInWindow, from: nil)
+        var didMove = false
+        window.trackEvents(
+            matching: [.leftMouseDragged, .leftMouseUp],
+            timeout: NSEvent.foreverDuration,
+            mode: .eventTracking
+        ) { [weak self] nextEvent, stop in
+            guard let self, let nextEvent else {
+                stop.pointee = true
+                return
+            }
+            switch nextEvent.type {
+            case .leftMouseDragged:
+                let current = self.convert(nextEvent.locationInWindow, from: nil)
+                if hypot(current.x - start.x, current.y - start.y) > 3 {
+                    didMove = true
+                    stop.pointee = true
+                }
+            case .leftMouseUp:
+                stop.pointee = true
+            default:
+                break
+            }
+        }
+        if didMove {
+            window.performDrag(with: event)
+        } else {
+            onEmptyClick?()
+        }
+    }
+}

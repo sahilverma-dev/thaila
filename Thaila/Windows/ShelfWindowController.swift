@@ -5,7 +5,7 @@ import SwiftUI
 
 final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPreviewPanelDataSource {
     private static let compactSize = NSSize(width: 196, height: 196)
-    private static let expandedSize = NSSize(width: 340, height: 340)
+    private static let expandedSize = NSSize(width: 420, height: 300)
 
     let store: ShelfStore
     var onOpenSettings: ((SettingsView.SettingsSection) -> Void)?
@@ -34,7 +34,7 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        panel.isMovableByWindowBackground = true
+        panel.isMovableByWindowBackground = false
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = true
@@ -65,6 +65,9 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
                     },
                     onShowActionMenu: { [weak self] in
                         self?.showActionMenu()
+                    },
+                    onShowSortMenu: { [weak self] in
+                        self?.showSortMenu()
                     },
                     onDragOutBegan: { [weak self] in
                         self?.handleDragOutBegan()
@@ -296,6 +299,11 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
 
     private func resizeForExpansion(_ expanded: Bool) {
         guard let panel = window else { return }
+        if expanded {
+            panel.resizeIncrements = NSSize(width: 1, height: 1)
+        } else {
+            panel.contentAspectRatio = NSSize(width: 1, height: 1)
+        }
         let target = expanded ? Self.expandedSize : Self.compactSize
         let current = panel.frame
         guard abs(current.width - target.width) > 1 || abs(current.height - target.height) > 1 else { return }
@@ -332,7 +340,40 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
         )
         actionMenu = menu
         isShowingActionMenu = true
-        let point = NSPoint(x: view.bounds.maxX - 38, y: view.bounds.maxY - 40)
+        let isExpanded = store.isCollectionExpanded && store.activeShelf.items.count > 1
+        let point = isExpanded
+            ? NSPoint(x: view.bounds.maxX - 154, y: view.bounds.maxY - 46)
+            : NSPoint(x: view.bounds.maxX - 38, y: view.bounds.maxY - 40)
+        DispatchQueue.main.async { [weak self, weak view] in
+            guard let view else { return }
+            NSApp.activate(ignoringOtherApps: true)
+            menu.popUp(positioning: nil, at: point, in: view)
+            self?.actionMenu = nil
+            self?.isShowingActionMenu = false
+        }
+    }
+
+    private func showSortMenu() {
+        guard let window, let view = window.contentView else { return }
+        let menu = ThailaActionMenu(title: "Sort By")
+        let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        for option in ShelfSortOption.allCases {
+            let target = MenuActionTarget { [weak self] in
+                self?.store.sortActiveShelf(by: option)
+            }
+            menu.retainedTargets.append(target)
+            let item = NSMenuItem(title: option.title, action: #selector(MenuActionTarget.invoke), keyEquivalent: "")
+            item.target = target
+            item.state = store.activeSortOption == option ? .on : .off
+            let image = NSImage(systemSymbolName: option.systemImage, accessibilityDescription: nil)?
+                .withSymbolConfiguration(symbolConfig)
+            image?.isTemplate = true
+            item.image = image
+            menu.addItem(item)
+        }
+        actionMenu = menu
+        isShowingActionMenu = true
+        let point = NSPoint(x: view.bounds.maxX - 118, y: view.bounds.maxY - 46)
         DispatchQueue.main.async { [weak self, weak view] in
             guard let view else { return }
             NSApp.activate(ignoringOtherApps: true)
