@@ -127,7 +127,8 @@ final class DragShakeDetector {
             triggeredDuringPress = false
             pressOrigin = point
             initialDragChangeCount = dragPasteboard.changeCount
-            armed = mode != .manualOnly
+            let startedInsideShelf = shouldIgnorePoint?(point) ?? false
+            armed = mode != .manualOnly && !startedInsideShelf
             lastPoint = point
             xTracker.begin(point.x)
             yTracker.begin(point.y)

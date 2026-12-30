@@ -139,34 +139,62 @@ final class RowInteractionView: NSView, NSDraggingSource {
         }
 
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if flags.contains(.command) || flags.contains(.control) || flags.contains(.shift) {
-            pendingCollapse = false
-            onModifierSelect?(flags)
-        } else {
-            let selected = isRowSelected?() ?? false
-            let count = selectionCount?() ?? 0
-            if selected && count > 1 {
-                // Keep the multi-selection intact until mouseUp so dragging a
-                // selected row drags every selected item. A plain click without
-                // a drag collapses the selection on mouseUp instead.
-                pendingCollapse = true
-            } else {
-                onPlainSelect?()
-                pendingCollapse = false
+        let hasModifier = flags.contains(.command) || flags.contains(.control) || flags.contains(.shift)
+
+        // Track left-mouse drag synchronously inside mouseDown so enclosing
+        // SwiftUI ScrollView pan gesture recognizers and window background
+        // movement cannot hijack drags started from expanded grid tiles.
+        guard let window else {
+            applyClickSelection(hasModifier: hasModifier, flags: flags)
+            return
+        }
+
+        var dragEvent: NSEvent?
+        var dragAnchor = local
+        window.trackEvents(
+            matching: [.leftMouseDragged, .leftMouseUp],
+            timeout: NSEvent.foreverDuration,
+            mode: .eventTracking
+        ) { [weak self] nextEvent, stop in
+            guard let self, let nextEvent else {
+                stop.pointee = true
+                return
+            }
+            switch nextEvent.type {
+            case .leftMouseDragged:
+                let current = self.convert(nextEvent.locationInWindow, from: nil)
+                if hypot(current.x - local.x, current.y - local.y) > 4 {
+                    dragEvent = nextEvent
+                    dragAnchor = current
+                    stop.pointee = true
+                }
+            case .leftMouseUp:
+                stop.pointee = true
+            default:
+                break
             }
         }
-        mouseDownEvent = event
+
+        if let dragEvent {
+            pendingCollapse = false
+            mouseDownEvent = nil
+            startDraggingSession(with: dragEvent, anchor: dragAnchor)
+        } else {
+            applyClickSelection(hasModifier: hasModifier, flags: flags)
+        }
     }
 
-    override func mouseDragged(with event: NSEvent) {
-        guard let down = mouseDownEvent else { return }
-        let start = convert(down.locationInWindow, from: nil)
-        let current = convert(event.locationInWindow, from: nil)
-        guard hypot(current.x - start.x, current.y - start.y) > 4 else { return }
-
+    private func applyClickSelection(hasModifier: Bool, flags: NSEvent.ModifierFlags) {
+        if hasModifier {
+            onModifierSelect?(flags)
+        } else {
+            onPlainSelect?()
+        }
         pendingCollapse = false
         mouseDownEvent = nil
+    }
 
+    private func startDraggingSession(with downEvent: NSEvent, anchor: CGPoint) {
         guard let items = onDragItems?(), !items.isEmpty else { return }
 
         var draggingItems: [NSDraggingItem] = []
@@ -174,7 +202,10 @@ final class RowInteractionView: NSView, NSDraggingSource {
             let pasteboardItem = ShelfPasteboard.draggingPasteboardItem(for: item)
             let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
             let offset = CGFloat(min(index, 4)) * 3
-            let frame = NSRect(x: 8 + offset, y: max(4, bounds.height - 44) + offset, width: 34, height: 34)
+            let size: CGFloat = 40
+            let originX = min(max(4, anchor.x - size / 2), max(4, bounds.width - size - 4))
+            let originY = min(max(4, anchor.y - size / 2), max(4, bounds.height - size - 4))
+            let frame = NSRect(x: originX + offset, y: originY + offset, width: size, height: size)
             let dragImage = index < 5 ? item.previewImage(maxPixel: 128) : item.icon
             draggingItem.setDraggingFrame(frame, contents: dragImage)
             draggingItems.append(draggingItem)
@@ -182,14 +213,15 @@ final class RowInteractionView: NSView, NSDraggingSource {
 
         activeDraggedItems = items
         onDragOutBegan?()
-        let session = beginDraggingSession(with: draggingItems, event: event, source: self)
+        let session = beginDraggingSession(with: draggingItems, event: downEvent, source: self)
         session.animatesToStartingPositionsOnCancelOrFail = true
     }
 
+    override func mouseDragged(with event: NSEvent) {
+        // Handled synchronously in mouseDown via window.trackEvents.
+    }
+
     override func mouseUp(with event: NSEvent) {
-        if pendingCollapse {
-            onPlainSelect?()
-        }
         pendingCollapse = false
         mouseDownEvent = nil
     }
@@ -348,45 +380,68 @@ final class GroupInteractionView: NSView, NSDraggingSource {
     }
 
     override func mouseDown(with event: NSEvent) {
-        mouseDownEvent = event
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        guard let down = mouseDownEvent else { return }
-        let start = convert(down.locationInWindow, from: nil)
-        let current = convert(event.locationInWindow, from: nil)
-        guard hypot(current.x - start.x, current.y - start.y) > 4 else { return }
-
-        mouseDownEvent = nil
-        guard let items = onDragItems?(), !items.isEmpty else { return }
-
-        var draggingItems: [NSDraggingItem] = []
-        for (index, item) in items.enumerated() {
-            let pasteboardItem = ShelfPasteboard.draggingPasteboardItem(for: item)
-            let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
-            let offset = CGFloat(min(index, 4)) * 4
-            let frame = NSRect(
-                x: max(8, bounds.midX - 20) + offset,
-                y: max(8, bounds.midY - 20) + offset,
-                width: 40,
-                height: 40
-            )
-            let dragImage = index < 5 ? item.previewImage(maxPixel: 128) : item.icon
-            draggingItem.setDraggingFrame(frame, contents: dragImage)
-            draggingItems.append(draggingItem)
+        let start = convert(event.locationInWindow, from: nil)
+        guard let window else {
+            onClick?()
+            return
         }
 
-        activeDraggedItems = items
-        onDragOutBegan?()
-        let session = beginDraggingSession(with: draggingItems, event: event, source: self)
-        session.animatesToStartingPositionsOnCancelOrFail = true
-    }
+        var dragEvent: NSEvent?
+        var dragAnchor = start
+        window.trackEvents(
+            matching: [.leftMouseDragged, .leftMouseUp],
+            timeout: NSEvent.foreverDuration,
+            mode: .eventTracking
+        ) { [weak self] nextEvent, stop in
+            guard let self, let nextEvent else {
+                stop.pointee = true
+                return
+            }
+            switch nextEvent.type {
+            case .leftMouseDragged:
+                let current = self.convert(nextEvent.locationInWindow, from: nil)
+                if hypot(current.x - start.x, current.y - start.y) > 4 {
+                    dragEvent = nextEvent
+                    dragAnchor = current
+                    stop.pointee = true
+                }
+            case .leftMouseUp:
+                stop.pointee = true
+            default:
+                break
+            }
+        }
 
-    override func mouseUp(with event: NSEvent) {
-        if mouseDownEvent != nil {
-            mouseDownEvent = nil
+        if let dragEvent {
+            guard let items = onDragItems?(), !items.isEmpty else { return }
+
+            var draggingItems: [NSDraggingItem] = []
+            for (index, item) in items.enumerated() {
+                let pasteboardItem = ShelfPasteboard.draggingPasteboardItem(for: item)
+                let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
+                let offset = CGFloat(min(index, 4)) * 4
+                let size: CGFloat = 40
+                let originX = min(max(4, dragAnchor.x - size / 2), max(4, bounds.width - size - 4))
+                let originY = min(max(4, dragAnchor.y - size / 2), max(4, bounds.height - size - 4))
+                let frame = NSRect(x: originX + offset, y: originY + offset, width: size, height: size)
+                let dragImage = index < 5 ? item.previewImage(maxPixel: 128) : item.icon
+                draggingItem.setDraggingFrame(frame, contents: dragImage)
+                draggingItems.append(draggingItem)
+            }
+
+            activeDraggedItems = items
+            onDragOutBegan?()
+            let session = beginDraggingSession(with: draggingItems, event: dragEvent, source: self)
+            session.animatesToStartingPositionsOnCancelOrFail = true
+        } else {
             onClick?()
         }
+    }
+
+    override func mouseDragged(with event: NSEvent) {}
+
+    override func mouseUp(with event: NSEvent) {
+        mouseDownEvent = nil
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
