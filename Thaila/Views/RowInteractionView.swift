@@ -202,11 +202,12 @@ final class RowInteractionView: NSView, NSDraggingSource {
             let pasteboardItem = ShelfPasteboard.draggingPasteboardItem(for: item)
             let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
             let offset = CGFloat(min(index, 4)) * 3
-            let size: CGFloat = 40
-            let originX = min(max(4, anchor.x - size / 2), max(4, bounds.width - size - 4))
-            let originY = min(max(4, anchor.y - size / 2), max(4, bounds.height - size - 4))
-            let frame = NSRect(x: originX + offset, y: originY + offset, width: size, height: size)
-            let dragImage = index < 5 ? item.previewImage(maxPixel: 128) : item.icon
+            let dragImage = index < 5 ? item.previewImage(maxPixel: 256) : item.icon
+            let maxDimension: CGFloat = item.groupKind == .images ? 72 : 48
+            let dragSize = aspectFittedDragSize(for: dragImage, maxDimension: maxDimension)
+            let originX = anchor.x - dragSize.width / 2 + offset
+            let originY = anchor.y - dragSize.height / 2 + offset
+            let frame = NSRect(origin: NSPoint(x: originX, y: originY), size: dragSize)
             draggingItem.setDraggingFrame(frame, contents: dragImage)
             draggingItems.append(draggingItem)
         }
@@ -420,11 +421,12 @@ final class GroupInteractionView: NSView, NSDraggingSource {
                 let pasteboardItem = ShelfPasteboard.draggingPasteboardItem(for: item)
                 let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
                 let offset = CGFloat(min(index, 4)) * 4
-                let size: CGFloat = 40
-                let originX = min(max(4, dragAnchor.x - size / 2), max(4, bounds.width - size - 4))
-                let originY = min(max(4, dragAnchor.y - size / 2), max(4, bounds.height - size - 4))
-                let frame = NSRect(x: originX + offset, y: originY + offset, width: size, height: size)
-                let dragImage = index < 5 ? item.previewImage(maxPixel: 128) : item.icon
+                let dragImage = index < 5 ? item.previewImage(maxPixel: 256) : item.icon
+                let maxDimension: CGFloat = item.groupKind == .images ? 72 : 48
+                let dragSize = aspectFittedDragSize(for: dragImage, maxDimension: maxDimension)
+                let originX = dragAnchor.x - dragSize.width / 2 + offset
+                let originY = dragAnchor.y - dragSize.height / 2 + offset
+                let frame = NSRect(origin: NSPoint(x: originX, y: originY), size: dragSize)
                 draggingItem.setDraggingFrame(frame, contents: dragImage)
                 draggingItems.append(draggingItem)
             }
@@ -454,6 +456,19 @@ final class GroupInteractionView: NSView, NSDraggingSource {
         let droppedOutside = operation != [] && !(window?.frame.contains(screenPoint) ?? false)
         onDragOutCompleted?(items, droppedOutside)
     }
+}
+
+/// Computes a drag-preview frame size that fits within `maxDimension` while
+/// preserving the image's natural aspect ratio so thumbnails never stretch.
+private func aspectFittedDragSize(for image: NSImage, maxDimension: CGFloat) -> NSSize {
+    let raw = image.size
+    guard raw.width > 0, raw.height > 0 else {
+        return NSSize(width: maxDimension, height: maxDimension)
+    }
+    let scale = min(maxDimension / raw.width, maxDimension / raw.height)
+    let width = max(16, (raw.width * scale).rounded())
+    let height = max(16, (raw.height * scale).rounded())
+    return NSSize(width: width, height: height)
 }
 
 /// Transparent background handle that lets the user drag the floating box from
