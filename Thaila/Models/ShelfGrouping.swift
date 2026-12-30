@@ -218,3 +218,145 @@ final class ShelfThumbnailCache {
         return image
     }
 }
+
+struct ShelfItemMetadata: Equatable {
+    let byteCount: Int64
+    let pixelSize: CGSize?
+    let isDirectory: Bool
+    let directoryItemCount: Int?
+    let fileExtension: String?
+
+    var formattedSize: String {
+        ShelfByteFormatter.string(fromByteCount: byteCount)
+    }
+
+    func summary(for item: ShelfItem) -> String {
+        switch item.kind {
+        case .file, .image:
+            if isDirectory {
+                if let count = directoryItemCount {
+                    return "\(count) item\(count == 1 ? "" : "s")"
+                }
+                return "Folder"
+            }
+            if let pixelSize, pixelSize.width > 0, pixelSize.height > 0 {
+                return "\(formattedSize) · \(Int(pixelSize.width))×\(Int(pixelSize.height))"
+            }
+            if let ext = fileExtension, !ext.isEmpty {
+                return "\(formattedSize) · \(ext.uppercased())"
+            }
+            return formattedSize
+        case .link(let urlString):
+            return URL(string: urlString)?.host ?? "Link"
+        case .text(let text):
+            let count = text.count
+            return "\(count) char\(count == 1 ? "" : "s")"
+        }
+    }
+}
+
+enum ShelfByteFormatter {
+    static func string(fromByteCount bytes: Int64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.allowedUnits = [.useBytes, .useKB, .useMB, .useGB, .useTB]
+        formatter.isAdaptive = true
+        return formatter.string(fromByteCount: max(0, bytes))
+    }
+}
+
+final class ShelfMetadataCache {
+    static let shared = ShelfMetadataCache()
+
+    private final class Box: NSObject {
+        let value: ShelfItemMetadata
+        init(_ value: ShelfItemMetadata) { self.value = value }
+    }
+
+    private let cache = NSCache<NSString, Box>()
+    private let queue = DispatchQueue(label: "com.sahilver.dev.thaila.metadata", qos: .userInitiated, attributes: .concurrent)
+
+    private init() {
+        cache.countLimit = 400
+    }
+
+    func cachedMetadata(for item: ShelfItem) -> ShelfItemMetadata? {
+        guard let url = item.localFileURL else {
+            return ShelfItemMetadata(byteCount: 0, pixelSize: nil, isDirectory: false, directoryItemCount: nil, fileExtension: nil)
+        }
+        return cache.object(forKey: url.path as NSString)?.value
+    }
+
+    func loadMetadata(for item: ShelfItem, completion: @escaping (ShelfItemMetadata) -> Void) {
+        if let cached = cachedMetadata(for: item) {
+            completion(cached)
+            return
+        }
+        guard let url = item.localFileURL else {
+            completion(ShelfItemMetadata(byteCount: 0, pixelSize: nil, isDirectory: false, directoryItemCount: nil, fileExtension: nil))
+            return
+        }
+        let isImage = item.groupKind == .images
+        queue.async { [weak self] in
+            let metadata = Self.computeMetadata(for: url, readImageDimensions: isImage)
+            self?.cache.setObject(Box(metadata), forKey: url.path as NSString)
+            DispatchQueue.main.async {
+                completion(metadata)
+            }
+        }
+    }
+
+    func totalBytes(for items: [ShelfItem]) -> Int64 {
+        var total: Int64 = 0
+        for item in items {
+            if let cached = cachedMetadata(for: item) {
+                total += cached.byteCount
+            } else {
+                total += item.fileSizeBytes
+            }
+        }
+        return total
+    }
+
+    private static func computeMetadata(for url: URL, readImageDimensions: Bool) -> ShelfItemMetadata {
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+        let isDir = values?.isDirectory == true
+        if isDir {
+            let count = (try? FileManager.default.contentsOfDirectory(
+                at: url,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            ))?.count
+            return ShelfItemMetadata(
+                byteCount: 0,
+                pixelSize: nil,
+                isDirectory: true,
+                directoryItemCount: count,
+                fileExtension: nil
+            )
+        }
+        let bytes = Int64(values?.fileSize ?? 0)
+        var pixelSize: CGSize?
+        if readImageDimensions,
+           let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+           let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+           let width = props[kCGImagePropertyPixelWidth] as? CGFloat,
+           let height = props[kCGImagePropertyPixelHeight] as? CGFloat {
+            let orientation = (props[kCGImagePropertyOrientation] as? UInt32) ?? 1
+            // Orientations 5...8 are 90°/270° rotated.
+            if (5...8).contains(orientation) {
+                pixelSize = CGSize(width: height, height: width)
+            } else {
+                pixelSize = CGSize(width: width, height: height)
+            }
+        }
+        let ext = url.pathExtension.isEmpty ? nil : url.pathExtension
+        return ShelfItemMetadata(
+            byteCount: bytes,
+            pixelSize: pixelSize,
+            isDirectory: false,
+            directoryItemCount: nil,
+            fileExtension: ext
+        )
+    }
+}

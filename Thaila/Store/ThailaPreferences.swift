@@ -123,12 +123,20 @@ enum PanelVisibilityMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum ExpandedViewMode: String, CaseIterable, Identifiable {
+    case grid
+    case list
+
+    var id: String { rawValue }
+}
+
 enum ThailaPreferences {
     static let showOnLaunchKey = "showShelfOnLaunch"
     static let shakeToShowKey = "shakeToShowShelf"
     static let dropActivationModeKey = "dropActivationMode"
     static let panelVisibilityModeKey = "panelVisibilityMode"
     static let clearFilesOnFocusLossKey = "clearFilesOnFocusLoss"
+    static let expandedViewModeKey = "expandedViewMode"
     static let hasCompletedOnboardingKey = "hasCompletedOnboarding"
     static let dataDirectoryPathKey = "dataDirectoryPath"
     static let panelPositionKey = "panelPosition"
@@ -187,6 +195,19 @@ enum ThailaPreferences {
     static var clearFilesOnFocusLoss: Bool {
         get { UserDefaults.standard.bool(forKey: clearFilesOnFocusLossKey) }
         set { UserDefaults.standard.set(newValue, forKey: clearFilesOnFocusLossKey) }
+    }
+
+    static var expandedViewMode: ExpandedViewMode {
+        get {
+            guard let raw = UserDefaults.standard.string(forKey: expandedViewModeKey),
+                  let mode = ExpandedViewMode(rawValue: raw) else {
+                return .grid
+            }
+            return mode
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: expandedViewModeKey)
+        }
     }
 
     static var hasCompletedOnboarding: Bool {

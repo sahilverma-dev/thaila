@@ -47,6 +47,36 @@ private struct AsyncPreviewImage: View {
     }
 }
 
+struct AsyncItemMetadataText: View {
+    let item: ShelfItem
+
+    @State private var metadata: ShelfItemMetadata?
+
+    var body: some View {
+        Text(summaryText)
+            .task(id: taskID) {
+                if let cached = ShelfMetadataCache.shared.cachedMetadata(for: item) {
+                    metadata = cached
+                    return
+                }
+                ShelfMetadataCache.shared.loadMetadata(for: item) { value in
+                    metadata = value
+                }
+            }
+    }
+
+    private var taskID: String {
+        "\(item.id.uuidString)#\(item.localFileURL?.path ?? "")"
+    }
+
+    private var summaryText: String {
+        if let resolved = metadata ?? ShelfMetadataCache.shared.cachedMetadata(for: item) {
+            return resolved.summary(for: item)
+        }
+        return item.subtitle
+    }
+}
+
 struct ShelfItemTile: View {
     enum Style {
         case grid
@@ -132,29 +162,44 @@ struct ShelfItemTile: View {
                 .shadow(color: .black.opacity(0.22), radius: 10, y: 5)
 
         case .grid:
-            VStack(spacing: 6) {
-                AsyncPreviewImage(item: item, maxPixel: 320)
-                    .frame(width: 58, height: 58)
-                Text(item.title)
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .truncationMode(.middle)
-                    .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity)
+            VStack(spacing: 8) {
+                AsyncPreviewImage(item: item, maxPixel: 360)
+                    .frame(maxWidth: 96, maxHeight: 58)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .shadow(color: .black.opacity(0.32), radius: 5, y: 2)
+                    .frame(height: 60)
+
+                VStack(spacing: 2) {
+                    Text(item.title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.92))
+                        .frame(maxWidth: .infinity)
+
+                    AsyncItemMetadataText(item: item)
+                        .font(.system(size: 10.5, weight: .regular))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .foregroundStyle(Color.white.opacity(isSelected ? 0.88 : 0.48))
+                        .frame(maxWidth: .infinity)
+                }
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, minHeight: 104)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 118)
             .background(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(backgroundColor)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(gridBackgroundColor)
             )
         }
+    }
+
+    private var gridBackgroundColor: Color {
+        if isSelected {
+            return Color.accentColor
+        }
+        return isHovered ? Color.white.opacity(0.06) : Color.clear
     }
 
     private var backgroundColor: Color {
@@ -166,6 +211,94 @@ struct ShelfItemTile: View {
 
     private var borderColor: Color {
         isSelected ? Color.accentColor.opacity(0.6) : Color.primary.opacity(isHovered ? 0.12 : 0.06)
+    }
+}
+
+struct ShelfExpandedListRow: View {
+    @ObservedObject var store: ShelfStore
+    let item: ShelfItem
+    var onQuickLook: ([URL]) -> Void
+    var onDragOutBegan: () -> Void = {}
+    var onDragOutCompleted: ([ShelfItem], Bool) -> Void = { _, _ in }
+
+    @State private var isHovered = false
+
+    private var isSelected: Bool {
+        store.selectedItemIDs.contains(item.id)
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            AsyncPreviewImage(item: item, maxPixel: 160)
+                .frame(width: 38, height: 28)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(Color.white.opacity(isSelected ? 1.0 : 0.92))
+                AsyncItemMetadataText(item: item)
+                    .font(.system(size: 10.5, weight: .regular))
+                    .lineLimit(1)
+                    .foregroundStyle(Color.white.opacity(isSelected ? 0.88 : 0.48))
+            }
+
+            Spacer(minLength: 8)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(isSelected ? Color.accentColor : (isHovered ? Color.white.opacity(0.06) : Color.clear))
+        )
+        .allowsHitTesting(false)
+        .overlay(
+            RowInteraction(
+                actionAreaWidth: 0,
+                canQuickLook: item.quickLookURL != nil,
+                canReveal: item.localFileURL != nil,
+                isRowSelected: { store.selectedItemIDs.contains(item.id) },
+                selectionCount: { store.selectedItemIDs.count },
+                onHoverChange: { isHovered = $0 },
+                onModifierSelect: { flags in
+                    store.handleSelectionClick(on: item.id, modifiers: flags)
+                },
+                onPlainSelect: { store.selectOnly(item.id) },
+                onOpen: { item.open() },
+                onQuickLook: {
+                    if let url = item.quickLookURL {
+                        onQuickLook([url])
+                    }
+                },
+                onReveal: { item.revealInFinder() },
+                onRemove: { store.remove(item.id) },
+                onContextOpen: { store.openSelected() },
+                onContextQuickLook: {
+                    let urls = store.selectedQuickLookURLs
+                    if !urls.isEmpty {
+                        onQuickLook(urls)
+                    }
+                },
+                onContextCopy: { store.copySelectedToPasteboard() },
+                onContextReveal: { store.revealSelectedInFinder() },
+                onContextRemove: { store.removeSelected() },
+                onDragItems: {
+                    let selected = store.selectedItems
+                    if store.selectedItemIDs.contains(item.id), !selected.isEmpty {
+                        return selected
+                    }
+                    return [item]
+                },
+                onDragOutBegan: onDragOutBegan,
+                onDragOutCompleted: onDragOutCompleted
+            )
+        )
+        .animation(.easeOut(duration: 0.12), value: isSelected)
+        .animation(.easeOut(duration: 0.12), value: isHovered)
     }
 }
 

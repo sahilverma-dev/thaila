@@ -14,6 +14,13 @@ final class ShelfStore: ObservableObject {
     @Published var isDropTargeted = false
     @Published var isPanelHovered = false
     @Published var isCollectionExpanded = false
+    @Published var expandedViewMode: ExpandedViewMode = ThailaPreferences.expandedViewMode {
+        didSet {
+            if ThailaPreferences.expandedViewMode != expandedViewMode {
+                ThailaPreferences.expandedViewMode = expandedViewMode
+            }
+        }
+    }
     @Published private(set) var activeSortOption: ShelfSortOption?
     @Published private(set) var dataDirectoryURL: URL = AppPaths.supportDirectory
 
@@ -205,18 +212,35 @@ final class ShelfStore: ObservableObject {
 
     func expandCollection() {
         guard activeShelf.items.count > 1 else { return }
+        if selectedItemIDs.isEmpty, let first = activeShelf.items.first {
+            selectedItemIDs = [first.id]
+            selectionAnchorID = first.id
+        }
         isCollectionExpanded = true
+    }
+
+    func collapseCollection() {
+        isCollectionExpanded = false
     }
 
     func toggleCollectionExpansion() {
         guard activeShelf.items.count > 1 else { return }
-        isCollectionExpanded.toggle()
+        if isCollectionExpanded {
+            collapseCollection()
+        } else {
+            expandCollection()
+        }
     }
 
     func selectGroup(_ kind: ShelfGroupKind) {
-        let ids = activeShelf.items.filter { $0.groupKind == kind }.map(\.id)
-        selectedItemIDs = Set(ids)
-        selectionAnchorID = ids.first
+        let matching = activeShelf.items.filter { $0.groupKind == kind }
+        if groups.count == 1, let first = matching.first {
+            selectedItemIDs = [first.id]
+            selectionAnchorID = first.id
+        } else {
+            selectedItemIDs = Set(matching.map(\.id))
+            selectionAnchorID = matching.first?.id
+        }
         isCollectionExpanded = true
     }
 

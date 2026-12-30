@@ -36,7 +36,7 @@ On first launch, a short onboarding guide lets you pick how the drop area appear
 
 ## Features
 
-- **Compact floating drop area** — A `196 × 196` pt borderless dark translucent squircle that floats above all apps and Spaces without stealing focus. Empty state shows a clean `"Drop files here"` prompt with a hover-revealed close button; expands smoothly to `340 × 340` pt for expanded multi-file grids.
+- **Compact floating drop area** — A `196 × 196` pt borderless dark translucent squircle that floats above all apps and Spaces without stealing focus. Empty state shows a clean `"Drop files here"` prompt with a hover-revealed close button; expands smoothly to a `420 × 300` pt landscape browser with Grid/List modes, Sort menu, selection size metadata, and quick Reveal in Finder action.
 - **Smooth drag-from-A-to-B transfer** — Drop single files, folders, links, text snippets, or pasted images into the box, switch to another app/window/Space, and drag single items or entire stacked groups straight out on the first click. By default (`Until Files Are Dragged Out`), transferred temporary items clear automatically and the box fades out once empty.
 - **Flexible activation modes** — Configure when the drop area appears in **Settings → General → Drop Area Behavior**:
   - **Shake While Dragging** — Wiggle the cursor while dragging files to summon the box beside the pointer (permission-free, no Accessibility prompt).
