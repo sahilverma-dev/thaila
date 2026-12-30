@@ -368,7 +368,7 @@ final class ShelfWindowController: NSWindowController, NSWindowDelegate, QLPrevi
             let image = NSImage(systemSymbolName: option.systemImage, accessibilityDescription: nil)?
                 .withSymbolConfiguration(symbolConfig)
             image?.isTemplate = true
-            item.image = image
+            item.setVisibleImage(image)
             menu.addItem(item)
         }
         actionMenu = menu

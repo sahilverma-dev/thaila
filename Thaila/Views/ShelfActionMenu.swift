@@ -1,5 +1,18 @@
 import AppKit
 
+extension NSMenuItem {
+    /// Assigns the item's image and opts into explicit visibility on macOS 27+,
+    /// where AppKit's `.automatic` policy otherwise hides menu item images.
+    func setVisibleImage(_ image: NSImage?) {
+        self.image = image
+        if image != nil {
+            if #available(macOS 27.0, *) {
+                preferredImageVisibility = .visible
+            }
+        }
+    }
+}
+
 final class ThailaActionMenu: NSMenu {
     var retainedTargets: [MenuActionTarget] = []
 
@@ -128,9 +141,9 @@ enum ShelfActionMenuBuilder {
             item.isEnabled = enabled
             item.state = state
             if let colored = resizedColorIcon(iconImage) {
-                item.image = colored
+                item.setVisibleImage(colored)
             } else if let symbolName {
-                item.image = symbolImage(symbolName)
+                item.setVisibleImage(symbolImage(symbolName))
             }
             return item
         }
@@ -148,9 +161,9 @@ enum ShelfActionMenuBuilder {
             }
             let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             if let colored = resizedColorIcon(iconImage) {
-                item.image = colored
+                item.setVisibleImage(colored)
             } else if let symbolName {
-                item.image = symbolImage(symbolName)
+                item.setVisibleImage(symbolImage(symbolName))
             }
             item.isEnabled = enabled
             item.submenu = submenu

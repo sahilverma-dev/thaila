@@ -140,23 +140,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let about = NSMenuItem(title: "About Thaila", action: #selector(showAboutAction), keyEquivalent: "")
         about.target = self
-        about.image = menuIcon("info.circle")
+        about.setVisibleImage(menuIcon("info.circle"))
         appMenu.addItem(about)
         appMenu.addItem(.separator())
 
         let settings = NSMenuItem(title: "Settings…", action: #selector(showSettingsAction), keyEquivalent: ",")
         settings.target = self
-        settings.image = menuIcon("gearshape")
+        settings.setVisibleImage(menuIcon("gearshape"))
         appMenu.addItem(settings)
         appMenu.addItem(.separator())
 
         let hideShelf = NSMenuItem(title: "Hide Shelf", action: #selector(hideShelfAction), keyEquivalent: "h")
         hideShelf.target = self
-        hideShelf.image = menuIcon("eye.slash")
+        hideShelf.setVisibleImage(menuIcon("eye.slash"))
         appMenu.addItem(hideShelf)
 
         let quit = NSMenuItem(title: "Quit Thaila", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        quit.image = menuIcon("power")
+        quit.setVisibleImage(menuIcon("power"))
         appMenu.addItem(quit)
 
         // File
@@ -167,12 +167,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let newShelf = NSMenuItem(title: "New Temporary Shelf", action: #selector(newShelfAction), keyEquivalent: "n")
         newShelf.target = self
-        newShelf.image = menuIcon("plus.rectangle")
+        newShelf.setVisibleImage(menuIcon("plus.rectangle"))
         fileMenu.addItem(newShelf)
 
         let closeShelf = NSMenuItem(title: "Close Shelf", action: #selector(hideShelfAction), keyEquivalent: "w")
         closeShelf.target = self
-        closeShelf.image = menuIcon("xmark.circle")
+        closeShelf.setVisibleImage(menuIcon("xmark.circle"))
         fileMenu.addItem(closeShelf)
 
         // Edit
@@ -195,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let addFromClipboard = NSMenuItem(title: "Add from Clipboard", action: #selector(addFromClipboardAction), keyEquivalent: "v")
         addFromClipboard.keyEquivalentModifierMask = [.command, .shift]
         addFromClipboard.target = self
-        addFromClipboard.image = menuIcon("doc.on.clipboard")
+        addFromClipboard.setVisibleImage(menuIcon("doc.on.clipboard"))
         editMenu.addItem(addFromClipboard)
 
         // View
@@ -206,12 +206,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let toggle = NSMenuItem(title: "Show / Hide Shelf", action: #selector(toggleShelfAction), keyEquivalent: "")
         toggle.target = self
-        toggle.image = menuIcon("macwindow")
+        toggle.setVisibleImage(menuIcon("macwindow"))
         viewMenu.addItem(toggle)
 
         let expand = NSMenuItem(title: "Expand Collection", action: #selector(expandCollectionAction), keyEquivalent: "")
         expand.target = self
-        expand.image = menuIcon("square.grid.2x2")
+        expand.setVisibleImage(menuIcon("square.grid.2x2"))
         viewMenu.addItem(expand)
 
         NSApp.mainMenu = mainMenu

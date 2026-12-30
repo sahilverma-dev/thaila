@@ -286,7 +286,7 @@ final class RowInteractionView: NSView, NSDraggingSource {
         let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
             .withSymbolConfiguration(config)
         image?.isTemplate = true
-        item.image = image
+        item.setVisibleImage(image)
         return item
     }
 

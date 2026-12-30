@@ -79,17 +79,17 @@ final class StatusItemController {
         menu.autoenablesItems = false
         let show = NSMenuItem(title: "Show Shelf", action: #selector(showClicked), keyEquivalent: "")
         show.target = self
-        show.image = symbolImage("macwindow")
+        show.setVisibleImage(symbolImage("macwindow"))
         menu.addItem(show)
 
         let newShelf = NSMenuItem(title: "New Temporary Shelf", action: #selector(newShelfClicked), keyEquivalent: "n")
         newShelf.target = self
-        newShelf.image = symbolImage("plus.rectangle")
+        newShelf.setVisibleImage(symbolImage("plus.rectangle"))
         menu.addItem(newShelf)
 
         let saveCustom = NSMenuItem(title: "Save as Custom Shelf…", action: #selector(saveCustomShelfClicked), keyEquivalent: "")
         saveCustom.target = self
-        saveCustom.image = symbolImage("tray.and.arrow.down")
+        saveCustom.setVisibleImage(symbolImage("tray.and.arrow.down"))
         saveCustom.isEnabled = !store.activeShelf.items.isEmpty
         menu.addItem(saveCustom)
 
@@ -107,19 +107,19 @@ final class StatusItemController {
                     keyEquivalent: ""
                 )
                 item.target = target
-                item.image = symbolImage("tray.full")
+                item.setVisibleImage(symbolImage("tray.full"))
                 item.state = store.activeShelfID == shelf.id ? .on : .off
                 savedSubmenu.addItem(item)
             }
             let savedItem = NSMenuItem(title: "Saved Shelves", action: nil, keyEquivalent: "")
-            savedItem.image = symbolImage("books.vertical")
+            savedItem.setVisibleImage(symbolImage("books.vertical"))
             savedItem.submenu = savedSubmenu
             menu.addItem(savedItem)
         }
 
         let clear = NSMenuItem(title: "Clear Current Shelf", action: #selector(clearClicked), keyEquivalent: "")
         clear.target = self
-        clear.image = symbolImage("trash")
+        clear.setVisibleImage(symbolImage("trash"))
         clear.isEnabled = !store.activeShelf.items.isEmpty
         menu.addItem(clear)
 
@@ -127,13 +127,13 @@ final class StatusItemController {
 
         let settings = NSMenuItem(title: "Settings…", action: #selector(settingsClicked), keyEquivalent: ",")
         settings.target = self
-        settings.image = symbolImage("gearshape")
+        settings.setVisibleImage(symbolImage("gearshape"))
         menu.addItem(settings)
 
         menu.addItem(.separator())
 
         let quit = NSMenuItem(title: "Quit Thaila", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        quit.image = symbolImage("power")
+        quit.setVisibleImage(symbolImage("power"))
         menu.addItem(quit)
 
         statusItem.menu = menu
