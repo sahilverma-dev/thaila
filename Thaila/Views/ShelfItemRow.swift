@@ -92,14 +92,16 @@ struct ShelfItemRow: View {
             Spacer(minLength: 6)
 
             if showsActions {
-                HStack(spacing: 10) {
-                    if item.canQuickLook {
-                        RowActionVisual(systemName: "eye")
+                GlassEffectContainer(spacing: 10) {
+                    HStack(spacing: 10) {
+                        if item.canQuickLook {
+                            RowActionVisual(systemName: "eye")
+                        }
+                        if item.openURL != nil {
+                            RowActionVisual(systemName: "folder")
+                        }
+                        RowActionVisual(systemName: "xmark")
                     }
-                    if item.openURL != nil {
-                        RowActionVisual(systemName: "folder")
-                    }
-                    RowActionVisual(systemName: "xmark")
                 }
                 .transition(.opacity)
             }

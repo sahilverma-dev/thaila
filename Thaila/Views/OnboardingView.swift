@@ -65,7 +65,7 @@ struct OnboardingView: View {
                     .foregroundStyle(Color.accentColor)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Color.accentColor.opacity(0.16), in: Capsule())
+                    .glassEffect(.regular.tint(.accentColor), in: .capsule)
             }
 
             Text("A compact floating drop area for macOS. Collect files, links, text, and images while you move between apps.")
@@ -110,17 +110,21 @@ struct OnboardingView: View {
                     .foregroundStyle(.secondary)
             }
 
-            VStack(spacing: 10) {
-                ForEach(DropActivationMode.allCases) { mode in
-                    optionCard(
-                        icon: mode.systemImage,
-                        title: mode.title,
-                        subtitle: mode.subtitle,
-                        isSelected: activationMode == mode
-                    ) {
-                        activationMode = mode
-                        ThailaPreferences.dropActivationMode = mode
-                        NotificationCenter.default.post(name: .thailaPreferencesChanged, object: nil)
+            GlassEffectContainer(spacing: 10) {
+                VStack(spacing: 10) {
+                    ForEach(DropActivationMode.allCases) { mode in
+                        optionCard(
+                            icon: mode.systemImage,
+                            title: mode.title,
+                            subtitle: mode.subtitle,
+                            isSelected: activationMode == mode
+                        ) {
+                            withAnimation(.snappy(duration: 0.2)) {
+                                activationMode = mode
+                            }
+                            ThailaPreferences.dropActivationMode = mode
+                            NotificationCenter.default.post(name: .thailaPreferencesChanged, object: nil)
+                        }
                     }
                 }
             }
@@ -143,18 +147,22 @@ struct OnboardingView: View {
                     .foregroundStyle(.secondary)
             }
 
-            VStack(spacing: 10) {
-                ForEach(PanelVisibilityMode.allCases) { mode in
-                    optionCard(
-                        icon: mode.systemImage,
-                        title: mode.title,
-                        subtitle: mode.subtitle,
-                        isSelected: visibilityMode == mode
-                    ) {
-                        visibilityMode = mode
-                        ThailaPreferences.panelVisibilityMode = mode
-                        NotificationCenter.default.post(name: .thailaPreferencesChanged, object: nil)
-                        NotificationCenter.default.post(name: .thailaVisibilityModeChanged, object: nil)
+            GlassEffectContainer(spacing: 10) {
+                VStack(spacing: 10) {
+                    ForEach(PanelVisibilityMode.allCases) { mode in
+                        optionCard(
+                            icon: mode.systemImage,
+                            title: mode.title,
+                            subtitle: mode.subtitle,
+                            isSelected: visibilityMode == mode
+                        ) {
+                            withAnimation(.snappy(duration: 0.2)) {
+                                visibilityMode = mode
+                            }
+                            ThailaPreferences.panelVisibilityMode = mode
+                            NotificationCenter.default.post(name: .thailaPreferencesChanged, object: nil)
+                            NotificationCenter.default.post(name: .thailaVisibilityModeChanged, object: nil)
+                        }
                     }
                 }
             }
@@ -190,6 +198,7 @@ struct OnboardingView: View {
                     Button("Customize…") {
                         onOpenShortcuts()
                     }
+                    .buttonStyle(.glass)
                     .controlSize(.small)
                 }
 
@@ -209,7 +218,7 @@ struct OnboardingView: View {
                 }
             }
             .padding(16)
-            .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .glassEffect(.regular, in: .rect(cornerRadius: 12))
 
             VStack(alignment: .leading, spacing: 8) {
                 Label("Tip: Hover the top-left corner of the drop area to close it, or press Escape.", systemImage: "lightbulb")
@@ -227,41 +236,49 @@ struct OnboardingView: View {
     // MARK: - Footer
 
     private var footer: some View {
-        HStack {
-            if step == 0 {
-                Button("Skip") {
-                    finish()
+        GlassEffectContainer(spacing: 12) {
+            HStack {
+                if step == 0 {
+                    Button("Skip") {
+                        finish()
+                    }
+                    .buttonStyle(.glass)
+                } else {
+                    Button("Back") {
+                        withAnimation(.snappy(duration: 0.22)) {
+                            step = max(0, step - 1)
+                        }
+                    }
+                    .buttonStyle(.glass)
                 }
-            } else {
-                Button("Back") {
-                    step = max(0, step - 1)
-                }
-            }
 
-            Spacer()
+                Spacer()
 
-            HStack(spacing: 6) {
-                ForEach(0..<totalSteps, id: \.self) { index in
-                    Circle()
-                        .fill(index == step ? Color.accentColor : Color.secondary.opacity(0.3))
-                        .frame(width: 7, height: 7)
+                HStack(spacing: 6) {
+                    ForEach(0..<totalSteps, id: \.self) { index in
+                        Circle()
+                            .fill(index == step ? Color.accentColor : Color.secondary.opacity(0.3))
+                            .frame(width: 7, height: 7)
+                    }
                 }
-            }
 
-            Spacer()
+                Spacer()
 
-            if step < totalSteps - 1 {
-                Button("Continue") {
-                    step = min(totalSteps - 1, step + 1)
+                if step < totalSteps - 1 {
+                    Button("Continue") {
+                        withAnimation(.snappy(duration: 0.22)) {
+                            step = min(totalSteps - 1, step + 1)
+                        }
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.glassProminent)
+                } else {
+                    Button("Get Started") {
+                        finish()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.glassProminent)
                 }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
-            } else {
-                Button("Get Started") {
-                    finish()
-                }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
             }
         }
     }
@@ -316,18 +333,11 @@ struct OnboardingView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.09),
-                        lineWidth: isSelected ? 1.5 : 1
-                    )
-            )
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .glassEffect(
+                isSelected ? .regular.tint(.accentColor).interactive() : .regular.interactive(),
+                in: .rect(cornerRadius: 12)
+            )
         }
         .buttonStyle(.plain)
     }

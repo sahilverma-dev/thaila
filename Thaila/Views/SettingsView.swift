@@ -49,10 +49,13 @@ struct SettingsView: View {
     @ObservedObject var store: ShelfStore
     @ObservedObject var shortcutStore: ShortcutStore
     @ObservedObject var navigation: SettingsNavigation
+    @ObservedObject private var updateChecker = UpdateChecker.shared
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
     @State private var showOnLaunch = ThailaPreferences.showShelfOnLaunch
+    @State private var autoCheckForUpdates = ThailaPreferences.automaticallyCheckForUpdates
+    @State private var copiedBrewCommand = false
     @State private var activationMode = ThailaPreferences.dropActivationMode
     @State private var visibilityMode = ThailaPreferences.panelVisibilityMode
     @State private var clearOnClose = ThailaPreferences.clearFilesOnClose
@@ -199,6 +202,8 @@ struct SettingsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+
+            updatesSection
         }
         .formStyle(.grouped)
         .onReceive(NotificationCenter.default.publisher(for: .thailaPreferencesChanged)) { _ in
@@ -340,7 +345,7 @@ struct SettingsView: View {
                     .foregroundStyle(Color.accentColor)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Color.accentColor.opacity(0.16), in: Capsule())
+                    .glassEffect(.regular.tint(.accentColor), in: .capsule)
             }
             Text("Version \(appVersion) · Beta")
                 .font(.callout)
@@ -352,12 +357,42 @@ struct SettingsView: View {
                 .frame(maxWidth: 380)
                 .padding(.top, 4)
 
-            Link(destination: Self.repositoryURL) {
-                Label("github.com/sahilverma-dev/thaila", systemImage: "arrow.up.right.square")
-                    .font(.callout.weight(.medium))
+            HStack(spacing: 10) {
+                Link(destination: Self.repositoryURL) {
+                    Label("github.com/sahilverma-dev/thaila", systemImage: "arrow.up.right.square")
+                        .font(.callout.weight(.medium))
+                }
+                .buttonStyle(.glass)
+
+                Button {
+                    updateChecker.checkForUpdates(userInitiated: true)
+                } label: {
+                    Label(updateChecker.isChecking ? "Checking…" : "Check for Updates", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.callout.weight(.medium))
+                }
+                .buttonStyle(.glass)
+                .disabled(updateChecker.isChecking)
             }
-            .buttonStyle(.glass)
             .padding(.top, 6)
+
+            if case .updateAvailable(let release) = updateChecker.status {
+                Button("Download v\(release.version)") {
+                    updateChecker.openDownload(for: release)
+                }
+                .buttonStyle(.glassProminent)
+            } else if case .upToDate = updateChecker.status {
+                Text("Thaila is up to date.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if case .noReleasesPublished = updateChecker.status {
+                Text("No GitHub releases published yet.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if case .failed(let message) = updateChecker.status {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
 
             Text("This release is currently in beta. Feedback and bug reports are welcome on GitHub.")
                 .font(.caption)
@@ -373,6 +408,98 @@ struct SettingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 24)
+    }
+
+    private var updatesSection: some View {
+        Section {
+            Toggle("Automatically check for updates", isOn: $autoCheckForUpdates)
+                .toggleStyle(.switch)
+                .onChange(of: autoCheckForUpdates) { _, newValue in
+                    ThailaPreferences.automaticallyCheckForUpdates = newValue
+                }
+
+            LabeledContent("Current Version") {
+                Text(appVersion)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    updateChecker.checkForUpdates(userInitiated: true)
+                } label: {
+                    if updateChecker.isChecking {
+                        HStack(spacing: 6) {
+                            ProgressView()
+                                .controlSize(.small)
+                            Text("Checking…")
+                        }
+                    } else {
+                        Text("Check for Updates")
+                    }
+                }
+                .disabled(updateChecker.isChecking)
+
+                Spacer()
+
+                updateStatusView
+            }
+
+            if case .updateAvailable(let release) = updateChecker.status {
+                HStack(spacing: 10) {
+                    Button("Download v\(release.version)") {
+                        updateChecker.openDownload(for: release)
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button("Release Notes") {
+                        updateChecker.openReleaseNotes(for: release)
+                    }
+
+                    Button(copiedBrewCommand ? "Copied!" : "Copy brew upgrade") {
+                        updateChecker.copyBrewUpgradeCommand()
+                        copiedBrewCommand = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                            copiedBrewCommand = false
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text("Software Updates")
+        } footer: {
+            Text("Checks GitHub Releases for newer versions of Thaila. If installed via Homebrew, you can also run `brew upgrade --cask thaila`.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var updateStatusView: some View {
+        switch updateChecker.status {
+        case .idle:
+            EmptyView()
+        case .checking:
+            Text("Checking GitHub Releases…")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .upToDate(let date):
+            Text("Up to date · Checked \(date.formatted(date: .abbreviated, time: .shortened))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .updateAvailable(let release):
+            Label("Version \(release.version) available", systemImage: "arrow.down.circle.fill")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Color.accentColor)
+        case .noReleasesPublished:
+            Text("No releases published yet")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .failed(let message):
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .lineLimit(2)
+        }
     }
 
     private var totalSavedItemCount: Int {

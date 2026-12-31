@@ -186,7 +186,7 @@ enum ShelfPasteboard {
             pasteboardItem.setString(text, forType: .string)
         case .image(let fileName):
             let url = AppPaths.imageURL(named: fileName)
-            if let data = try? Data(contentsOf: url) {
+            if url.pathExtension.lowercased() == "png", let data = try? Data(contentsOf: url) {
                 pasteboardItem.setData(data, forType: .png)
             }
             pasteboardItem.setString(url.absoluteString, forType: .fileURL)

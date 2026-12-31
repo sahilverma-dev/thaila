@@ -33,6 +33,7 @@
 		6FCA4BFEBEE893B222897A43 /* ShortcutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3079BF838514815E43827C12 /* ShortcutStore.swift */; };
 		2B8CFCC1385C728197EB955A /* ThailaShareServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF4252E433D5968F8C4EA52 /* ThailaShareServer.swift */; };
 		5F6EDF7A6E75EBEAAC99EC6A /* ShelfActionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B2DB3C6E8EE6061DBC3F77F /* ShelfActionService.swift */; };
+		9C3D4E5F60718293A4B5C6D7 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C3D4E5F60718293A4B5C6D8 /* UpdateChecker.swift */; };
 		D0E0CD79015A00874FC78698 /* ShelfPreviewTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0671345EBC1F23768A14604A /* ShelfPreviewTile.swift */; };
 		C485B2F645A56E8822591CAE /* ShelfActionMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD56E18A0A331B22768A96A6 /* ShelfActionMenu.swift */; };
 		923A1485EE1BCB1D2F8D8A26 /* ShortcutEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F97FEFF948DD17816CFAE03 /* ShortcutEditorView.swift */; };
@@ -69,6 +70,7 @@
 		3079BF838514815E43827C12 /* ShortcutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutStore.swift; sourceTree = "<group>"; };
 		ABF4252E433D5968F8C4EA52 /* ThailaShareServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThailaShareServer.swift; sourceTree = "<group>"; };
 		2B2DB3C6E8EE6061DBC3F77F /* ShelfActionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfActionService.swift; sourceTree = "<group>"; };
+		9C3D4E5F60718293A4B5C6D8 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		0671345EBC1F23768A14604A /* ShelfPreviewTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfPreviewTile.swift; sourceTree = "<group>"; };
 		BD56E18A0A331B22768A96A6 /* ShelfActionMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfActionMenu.swift; sourceTree = "<group>"; };
 		6F97FEFF948DD17816CFAE03 /* ShortcutEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutEditorView.swift; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 			children = (
 				ABF4252E433D5968F8C4EA52 /* ThailaShareServer.swift */,
 				2B2DB3C6E8EE6061DBC3F77F /* ShelfActionService.swift */,
+				9C3D4E5F60718293A4B5C6D8 /* UpdateChecker.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -300,6 +303,7 @@
 				6FCA4BFEBEE893B222897A43 /* ShortcutStore.swift in Sources */,
 				2B8CFCC1385C728197EB955A /* ThailaShareServer.swift in Sources */,
 				5F6EDF7A6E75EBEAAC99EC6A /* ShelfActionService.swift in Sources */,
+				9C3D4E5F60718293A4B5C6D7 /* UpdateChecker.swift in Sources */,
 				D0E0CD79015A00874FC78698 /* ShelfPreviewTile.swift in Sources */,
 				C485B2F645A56E8822591CAE /* ShelfActionMenu.swift in Sources */,
 				923A1485EE1BCB1D2F8D8A26 /* ShortcutEditorView.swift in Sources */,

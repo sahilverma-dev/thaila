@@ -1,0 +1,90 @@
+name: Update Homebrew Tap
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish to Homebrew (e.g. v1.0.0)"
+        required: true
+        type: string
+
+jobs:
+  update-cask:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve release metadata and DMG asset
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          VERSION="${TAG#v}"
+
+          RELEASE_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}")"
+          DMG_URL="$(echo "$RELEASE_JSON" | jq -r '.assets[] | select(.name | endswith(".dmg")) | .browser_download_url' | head -n 1)"
+          DMG_NAME="$(echo "$RELEASE_JSON" | jq -r '.assets[] | select(.name | endswith(".dmg")) | .name' | head -n 1)"
+
+          if [ -z "$DMG_URL" ] || [ "$DMG_URL" = "null" ]; then
+            echo "::error::No .dmg asset found on release ${TAG}"
+            exit 1
+          fi
+
+          curl -fsSL "$DMG_URL" -o "$DMG_NAME"
+          SHA256="$(sha256sum "$DMG_NAME" | awk '{print $1}')"
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "dmg_url=${DMG_URL}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout Homebrew Tap
+        uses: actions/checkout@v4
+        with:
+          repository: sahilverma-dev/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+
+      - name: Update Casks/thaila.rb
+        run: |
+          mkdir -p homebrew-tap/Casks
+          cat <<EOF > homebrew-tap/Casks/thaila.rb
+          cask "thaila" do
+            version "${{ steps.release.outputs.version }}"
+            sha256 "${{ steps.release.outputs.sha256 }}"
+
+            url "${{ steps.release.outputs.dmg_url }}"
+            name "Thaila"
+            desc "Open-source floating drop shelf for macOS"
+            homepage "https://github.com/sahilverma-dev/thaila"
+
+            livecheck do
+              url :url
+              strategy :github_latest
+            end
+
+            depends_on macos: ">= :tahoe"
+
+            app "Thaila.app"
+
+            zap trash: [
+              "~/Library/Application Support/Thaila",
+              "~/Library/Preferences/com.sahilver.dev.thaila.plist",
+            ]
+          end
+          EOF
+
+      - name: Commit and push to Homebrew Tap
+        working-directory: homebrew-tap
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/thaila.rb
+          if git diff --cached --quiet; then
+            echo "Cask is already up to date."
+            exit 0
+          fi
+          git commit -m "thaila ${{ steps.release.outputs.version }}"
+          git push

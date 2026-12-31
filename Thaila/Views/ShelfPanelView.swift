@@ -25,17 +25,6 @@ struct ShelfPanelView: View {
         let isEmpty = store.activeShelf.items.isEmpty
         GlassEffectContainer(spacing: 14) {
             ZStack {
-                LinearGradient(
-                    colors: [
-                        Color.black.opacity(0.24),
-                        Color.black.opacity(0.46),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .clipShape(RoundedRectangle(cornerRadius: panelCornerRadius, style: .continuous))
-                .allowsHitTesting(false)
-
                 // Explicit background drag handle: dragging empty space moves
                 // the floating box; file tiles and buttons sit above this layer.
                 WindowDragHandle {
@@ -58,14 +47,10 @@ struct ShelfPanelView: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .focusEffectDisabled()
-        .overlay {
-            RoundedRectangle(cornerRadius: panelCornerRadius, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)
-                .allowsHitTesting(false)
-        }
         .overlay {
             if store.isDropTargeted {
                 RoundedRectangle(cornerRadius: panelCornerRadius, style: .continuous)
@@ -101,9 +86,10 @@ struct ShelfPanelView: View {
 
     private var expandedHeader: some View {
         HStack(spacing: 10) {
-            expandedCircleButton(systemName: "chevron.left", help: "Back to Compact View") {
+            GlassIconButton(systemName: "chevron.left", help: "Back to Compact View", size: .large) {
                 store.collapseCollection()
             }
+            .glassEffectID("closeButton", in: glassNamespace)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(expandedHeaderTitle)
@@ -120,53 +106,28 @@ struct ShelfPanelView: View {
 
             Spacer(minLength: 8)
 
-            expandedCircleButton(systemName: "slider.horizontal.3", help: "Actions") {
+            GlassIconButton(systemName: "slider.horizontal.3", help: "Actions", size: .large) {
                 onShowActionMenu()
             }
+            .glassEffectID("actionMenuButton", in: glassNamespace)
 
-            expandedCircleButton(systemName: "arrow.up.arrow.down", help: "Sort By") {
+            GlassIconButton(systemName: "arrow.up.arrow.down", help: "Sort By", size: .large) {
                 onShowSortMenu()
             }
+            .glassEffectID("sortButton", in: glassNamespace)
 
             viewModeToggle
+                .glassEffectID("viewModeToggle", in: glassNamespace)
         }
-    }
-
-    private func expandedCircleButton(systemName: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.9))
-                .frame(width: 28, height: 28)
-                .background(
-                    Circle()
-                        .fill(Color.white.opacity(0.11))
-                )
-                .overlay(
-                    Circle()
-                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75)
-                )
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(help)
     }
 
     private var viewModeToggle: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 2) {
             viewModeSegment(mode: .grid, systemName: "square.grid.2x2", help: "Grid View")
             viewModeSegment(mode: .list, systemName: "list.bullet", help: "List View")
         }
-        .padding(2)
-        .background(
-            Capsule()
-                .fill(Color.white.opacity(0.10))
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75)
-        )
+        .padding(3)
+        .glassEffect(.clear.interactive(), in: .capsule)
     }
 
     private func viewModeSegment(mode: ExpandedViewMode, systemName: String, help: String) -> some View {
@@ -177,14 +138,17 @@ struct ShelfPanelView: View {
             }
         } label: {
             Image(systemName: systemName)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(isActive ? 1.0 : 0.65))
-                .frame(width: 26, height: 24)
-                .background(
-                    Capsule()
-                        .fill(isActive ? Color.white.opacity(0.20) : Color.clear)
-                )
-                .contentShape(Capsule())
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Color.white.opacity(isActive ? 0.95 : 0.62))
+                .frame(width: 28, height: 26)
+                .background {
+                    if isActive {
+                        Capsule()
+                            .fill(Color.white.opacity(0.16))
+                            .matchedGeometryEffect(id: "activeViewMode", in: glassNamespace)
+                    }
+                }
+                .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .help(help)
@@ -261,17 +225,11 @@ struct ShelfPanelView: View {
             ShelfActionService.shared.showInFinder(store.actionItems)
         } label: {
             VStack(spacing: 7) {
-                ZStack {
-                    Circle()
-                        .fill(Color.white.opacity(0.08))
-                        .frame(width: 44, height: 44)
-                    Circle()
-                        .strokeBorder(Color.white.opacity(0.55), lineWidth: 1.5)
-                        .frame(width: 44, height: 44)
-                    Image(systemName: "arrowshape.turn.up.right.fill")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.75))
-                }
+                Image(systemName: "arrowshape.turn.up.right.fill")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.85))
+                    .frame(width: 44, height: 44)
+                    .glassEffect(.regular.interactive(), in: .circle)
                 Text("Reveal in Finder")
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.88))
@@ -327,12 +285,12 @@ struct ShelfPanelView: View {
         let showClose = hasItems || store.isPanelHovered
         return VStack {
             HStack(alignment: .top) {
-                GlassIconButton(systemName: "xmark", help: "Close Thaila") {
-                    onClose()
+                if showClose {
+                    GlassIconButton(systemName: "xmark", help: "Close Thaila") {
+                        onClose()
+                    }
+                    .glassEffectID("closeButton", in: glassNamespace)
                 }
-                .glassEffectID("closeButton", in: glassNamespace)
-                .opacity(showClose ? 1 : 0)
-                .allowsHitTesting(showClose)
                 Spacer()
                 if hasItems {
                     actionMenuButton
@@ -409,7 +367,7 @@ struct ShelfPanelView: View {
                 .contentTransition(.interpolate)
 
             if isExpandable {
-                Image(systemName: store.isCollectionExpanded ? "chevron.up" : "chevron.down")
+                Image(systemName: store.isCollectionExpanded ? "chevron.left" : "chevron.right")
                     .font(.system(size: 8.5, weight: .bold))
                     .frame(width: 14, height: 14)
             }

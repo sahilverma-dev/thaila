@@ -5,18 +5,27 @@ import SwiftUI
 struct GlassIconButton: View {
     let systemName: String
     let help: String
+    var size: ControlSize = .regular
     let action: () -> Void
+
+    private var iconFontSize: CGFloat {
+        size == .large ? 12.5 : 11
+    }
+
+    private var iconFrameSize: CGFloat {
+        size == .large ? 18 : 14
+    }
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: iconFontSize, weight: .semibold))
                 .symbolRenderingMode(.hierarchical)
-                .frame(width: 14, height: 14)
+                .frame(width: iconFrameSize, height: iconFrameSize)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
-        .controlSize(.regular)
+        .controlSize(size)
         .help(help)
         .accessibilityLabel(help)
     }
@@ -32,7 +41,7 @@ struct RowActionVisual: View {
             .font(.system(size: 10, weight: .semibold))
             .symbolRenderingMode(.hierarchical)
             .frame(width: 24, height: 24)
-            .glassEffect(.regular, in: .circle)
+            .glassEffect(.regular.interactive(), in: .circle)
     }
 }
 

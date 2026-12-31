@@ -3,16 +3,39 @@ import SwiftUI
 private struct AsyncPreviewImage: View {
     let item: ShelfItem
     let maxPixel: CGFloat
+    var showsVideoBadge: Bool = true
+    var videoBadgeSize: CGFloat = 24
 
     @State private var loadedImage: NSImage?
+
+    private var resolvedThumbnail: NSImage? {
+        if let loadedImage {
+            return loadedImage
+        }
+        guard item.supportsThumbnailPreview, let url = item.localFileURL else {
+            return nil
+        }
+        return ShelfThumbnailCache.shared.cachedThumbnail(for: url, maxPixel: maxPixel)
+    }
 
     var body: some View {
         Image(nsImage: displayedImage)
             .resizable()
             .interpolation(.high)
             .aspectRatio(contentMode: .fit)
+            .overlay {
+                if showsVideoBadge, item.groupKind == .videos, resolvedThumbnail != nil {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: videoBadgeSize * 0.42, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .offset(x: 0.75)
+                        .frame(width: videoBadgeSize, height: videoBadgeSize)
+                        .glassEffect(.regular, in: .circle)
+                        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                }
+            }
             .task(id: taskID) {
-                guard item.groupKind == .images, let url = item.localFileURL else {
+                guard item.supportsThumbnailPreview, let url = item.localFileURL else {
                     loadedImage = nil
                     return
                 }
@@ -20,9 +43,13 @@ private struct AsyncPreviewImage: View {
                     loadedImage = cached
                     return
                 }
-                ShelfThumbnailCache.shared.loadThumbnail(for: url, maxPixel: maxPixel) { image in
-                    loadedImage = image
-                }
+                let image = await ShelfThumbnailCache.shared.loadThumbnail(
+                    for: url,
+                    kind: item.groupKind,
+                    maxPixel: maxPixel
+                )
+                guard !Task.isCancelled else { return }
+                loadedImage = image
             }
     }
 
@@ -31,17 +58,15 @@ private struct AsyncPreviewImage: View {
     }
 
     private var displayedImage: NSImage {
-        if let loadedImage {
-            return loadedImage
+        if let thumbnail = resolvedThumbnail {
+            return thumbnail
         }
-        if item.groupKind == .images, let url = item.localFileURL {
-            if let cached = ShelfThumbnailCache.shared.cachedThumbnail(for: url, maxPixel: maxPixel) {
-                return cached
-            }
+        if item.supportsThumbnailPreview {
             if case .file(let path) = item.kind {
                 return NSWorkspace.shared.icon(forFile: path)
             }
-            return NSImage(systemSymbolName: "photo", accessibilityDescription: "Image") ?? NSImage()
+            let symbol = item.groupKind == .videos ? "film" : "photo"
+            return NSImage(systemSymbolName: symbol, accessibilityDescription: item.groupKind.singularName) ?? NSImage()
         }
         return item.icon
     }
@@ -148,11 +173,11 @@ struct ShelfItemTile: View {
     private var visual: some View {
         switch style {
         case .hero:
-            AsyncPreviewImage(item: item, maxPixel: 512)
+            AsyncPreviewImage(item: item, maxPixel: 512, videoBadgeSize: 26)
                 .frame(maxWidth: 94, maxHeight: 84)
-                .clipShape(RoundedRectangle(cornerRadius: item.groupKind == .images ? 10 : 4, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: item.supportsThumbnailPreview ? 10 : 4, style: .continuous))
                 .overlay {
-                    if item.groupKind == .images {
+                    if item.supportsThumbnailPreview {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75)
                     }
@@ -167,7 +192,7 @@ struct ShelfItemTile: View {
 
         case .grid:
             VStack(spacing: 8) {
-                AsyncPreviewImage(item: item, maxPixel: 360)
+                AsyncPreviewImage(item: item, maxPixel: 360, videoBadgeSize: 22)
                     .frame(maxWidth: 96, maxHeight: 58)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .shadow(color: .black.opacity(0.32), radius: 5, y: 2)
@@ -264,9 +289,9 @@ struct ShelfExpandedListRow: View {
         let bottomRadius: CGFloat = (isSelected && !roundBottomCorners) ? 0 : 8
 
         HStack(spacing: 10) {
-            AsyncPreviewImage(item: item, maxPixel: 96)
-                .frame(width: item.groupKind == .images ? 22 : 20, height: item.groupKind == .images ? 18 : 20)
-                .clipShape(RoundedRectangle(cornerRadius: item.groupKind == .images ? 3 : 2, style: .continuous))
+            AsyncPreviewImage(item: item, maxPixel: 96, showsVideoBadge: false)
+                .frame(width: item.supportsThumbnailPreview ? 22 : 20, height: item.supportsThumbnailPreview ? 18 : 20)
+                .clipShape(RoundedRectangle(cornerRadius: item.supportsThumbnailPreview ? 3 : 2, style: .continuous))
                 .frame(width: 24, height: 22)
 
             Text(item.title)
@@ -409,8 +434,8 @@ struct ShelfCollectionStackView: View {
 
     @ViewBuilder
     private func stackCard(for item: ShelfItem) -> some View {
-        if item.groupKind == .images {
-            AsyncPreviewImage(item: item, maxPixel: 256)
+        if item.supportsThumbnailPreview {
+            AsyncPreviewImage(item: item, maxPixel: 256, videoBadgeSize: 20)
                 .frame(maxWidth: 80, maxHeight: 68)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
@@ -419,7 +444,7 @@ struct ShelfCollectionStackView: View {
                 )
                 .shadow(color: .black.opacity(0.42), radius: 6, y: 3)
         } else {
-            AsyncPreviewImage(item: item, maxPixel: 256)
+            AsyncPreviewImage(item: item, maxPixel: 256, showsVideoBadge: false)
                 .frame(width: 64, height: 64)
                 .shadow(color: .black.opacity(0.38), radius: 6, y: 3)
         }

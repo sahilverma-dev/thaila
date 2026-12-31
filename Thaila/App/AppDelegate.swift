@@ -106,6 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.shelfController.show()
             }
         }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+            UpdateChecker.shared.performAutomaticCheckIfNeeded()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -142,6 +146,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         about.target = self
         about.setVisibleImage(menuIcon("info.circle"))
         appMenu.addItem(about)
+
+        let checkUpdates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdatesAction), keyEquivalent: "")
+        checkUpdates.target = self
+        checkUpdates.setVisibleImage(menuIcon("arrow.triangle.2.circlepath"))
+        appMenu.addItem(checkUpdates)
         appMenu.addItem(.separator())
 
         let settings = NSMenuItem(title: "Settings…", action: #selector(showSettingsAction), keyEquivalent: ",")
@@ -223,6 +232,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showAboutAction() {
         showSettings(section: .about)
+    }
+
+    @MainActor @objc private func checkForUpdatesAction() {
+        showSettings(section: .general)
+        UpdateChecker.shared.checkForUpdates(userInitiated: true)
     }
 
     @objc private func newShelfAction() {

@@ -12,8 +12,10 @@ private final class SettingsWindow: NSWindow {
     }
 }
 
-final class SettingsWindowController: NSWindowController {
+final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let navigation = SettingsNavigation()
+    private weak var observedSidebarItem: NSSplitViewItem?
+    private var sidebarObservations: [NSKeyValueObservation] = []
 
     init(store: ShelfStore, shortcutStore: ShortcutStore) {
         let window = SettingsWindow(
@@ -27,6 +29,7 @@ final class SettingsWindowController: NSWindowController {
         window.minSize = NSSize(width: 760, height: 480)
         window.center()
         super.init(window: window)
+        window.delegate = self
         let hostingController = NSHostingController(
             rootView: SettingsView(store: store, shortcutStore: shortcutStore, navigation: navigation)
         )
@@ -51,6 +54,17 @@ final class SettingsWindowController: NSWindowController {
         DispatchQueue.main.async { [weak self] in
             self?.enforceSidebarConstraints()
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            self?.enforceSidebarConstraints()
+        }
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        enforceSidebarConstraints()
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        enforceSidebarConstraints()
     }
 
     /// Enforces hard min/max width and non-collapsibility on the underlying
@@ -59,9 +73,8 @@ final class SettingsWindowController: NSWindowController {
         guard let rootView = window?.contentView else { return }
         if let splitController = findSplitViewController(in: window?.contentViewController),
            let sidebarItem = splitController.splitViewItems.first {
-            sidebarItem.minimumThickness = Self.sidebarMinWidth
-            sidebarItem.maximumThickness = Self.sidebarMaxWidth
-            sidebarItem.canCollapse = false
+            applyNonCollapsibleSettings(to: sidebarItem)
+            observeSidebarItemIfNeeded(sidebarItem)
         }
         if let splitView = findSplitView(in: rootView),
            let sidebar = splitView.arrangedSubviews.first {
@@ -71,6 +84,52 @@ final class SettingsWindowController: NSWindowController {
                 splitView.setPosition(clamped, ofDividerAt: 0)
             }
         }
+    }
+
+    private func applyNonCollapsibleSettings(to sidebarItem: NSSplitViewItem) {
+        if sidebarItem.minimumThickness != Self.sidebarMinWidth {
+            sidebarItem.minimumThickness = Self.sidebarMinWidth
+        }
+        if sidebarItem.maximumThickness != Self.sidebarMaxWidth {
+            sidebarItem.maximumThickness = Self.sidebarMaxWidth
+        }
+        if sidebarItem.canCollapse {
+            sidebarItem.canCollapse = false
+        }
+        if sidebarItem.canCollapseFromWindowResize {
+            sidebarItem.canCollapseFromWindowResize = false
+        }
+        if sidebarItem.isCollapsed {
+            sidebarItem.isCollapsed = false
+        }
+    }
+
+    private func observeSidebarItemIfNeeded(_ sidebarItem: NSSplitViewItem) {
+        guard observedSidebarItem !== sidebarItem else { return }
+        observedSidebarItem = sidebarItem
+        sidebarObservations = [
+            sidebarItem.observe(\.canCollapse, options: [.new]) { [weak self] item, _ in
+                if item.canCollapse {
+                    DispatchQueue.main.async {
+                        self?.applyNonCollapsibleSettings(to: item)
+                    }
+                }
+            },
+            sidebarItem.observe(\.canCollapseFromWindowResize, options: [.new]) { [weak self] item, _ in
+                if item.canCollapseFromWindowResize {
+                    DispatchQueue.main.async {
+                        self?.applyNonCollapsibleSettings(to: item)
+                    }
+                }
+            },
+            sidebarItem.observe(\.isCollapsed, options: [.new]) { [weak self] item, _ in
+                if item.isCollapsed {
+                    DispatchQueue.main.async {
+                        self?.applyNonCollapsibleSettings(to: item)
+                    }
+                }
+            },
+        ]
     }
 
     private func findSplitViewController(in controller: NSViewController?) -> NSSplitViewController? {

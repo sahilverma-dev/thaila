@@ -1,6 +1,8 @@
 import AppKit
+import AVFoundation
 import Foundation
 import ImageIO
+import QuickLookThumbnailing
 import UniformTypeIdentifiers
 
 enum ShelfGroupKind: String, CaseIterable, Hashable {
@@ -111,22 +113,37 @@ extension ShelfItem {
                 return .folders
             }
             let ext = URL(fileURLWithPath: path).pathExtension
-            guard let type = UTType(filenameExtension: ext) else { return .other }
-            if type.conforms(to: .image) { return .images }
-            if type.conforms(to: .movie) || type.conforms(to: .video) { return .videos }
-            if type.conforms(to: .audio) { return .audio }
-            if type.conforms(to: .archive) || type.conforms(to: .diskImage) { return .archives }
-            if type.conforms(to: .pdf) || type.conforms(to: .text) || type.conforms(to: .spreadsheet)
-                || type.conforms(to: .presentation) || type.conforms(to: .sourceCode)
-                || type.conforms(to: .rtf) || type.conforms(to: .html) || type.conforms(to: .content) {
-                return .documents
+            let lowerExt = ext.lowercased()
+            if let type = UTType(filenameExtension: ext) {
+                if type.conforms(to: .image) { return .images }
+                if type.conforms(to: .movie) || type.conforms(to: .video) { return .videos }
+            }
+            if Self.fallbackVideoExtensions.contains(lowerExt) {
+                return .videos
+            }
+            if let type = UTType(filenameExtension: ext) {
+                if type.conforms(to: .audio) { return .audio }
+                if type.conforms(to: .archive) || type.conforms(to: .diskImage) { return .archives }
+                if type.conforms(to: .pdf) || type.conforms(to: .text) || type.conforms(to: .spreadsheet)
+                    || type.conforms(to: .presentation) || type.conforms(to: .sourceCode)
+                    || type.conforms(to: .rtf) || type.conforms(to: .html) || type.conforms(to: .content) {
+                    return .documents
+                }
             }
             return .other
         }
     }
 
+    private static let fallbackVideoExtensions: Set<String> = [
+        "mkv", "webm", "flv", "wmv", "avi", "m4v", "mov", "mp4", "mts", "m2ts", "ogv", "3gp", "3g2",
+    ]
+
     var isImage: Bool {
         groupKind == .images
+    }
+
+    var supportsThumbnailPreview: Bool {
+        groupKind == .images || groupKind == .videos
     }
 
     var isMediaForPhotos: Bool {
@@ -159,16 +176,19 @@ extension ShelfItem {
         return Int64(values?.fileSize ?? 0)
     }
 
-    /// 512px-max thumbnail for image files, standard file icon otherwise.
+    /// Thumbnail for image/video files, standard file icon otherwise.
     func previewImage(maxPixel: CGFloat = 512) -> NSImage {
-        guard groupKind == .images, let url = localFileURL else {
+        guard supportsThumbnailPreview, let url = localFileURL else {
             return icon
+        }
+        if groupKind == .videos {
+            return ShelfThumbnailCache.shared.bestCachedThumbnail(for: url, preferredMaxPixel: maxPixel) ?? icon
         }
         return ShelfThumbnailCache.shared.thumbnail(for: url, maxPixel: maxPixel) ?? icon
     }
 }
 
-final class ShelfThumbnailCache {
+final class ShelfThumbnailCache: @unchecked Sendable {
     static let shared = ShelfThumbnailCache()
 
     private let cache = NSCache<NSString, NSImage>()
@@ -179,25 +199,56 @@ final class ShelfThumbnailCache {
     }
 
     func cachedThumbnail(for url: URL, maxPixel: CGFloat) -> NSImage? {
-        let key = "\(url.path)#\(Int(maxPixel))" as NSString
+        let key = cacheKey(for: url, maxPixel: maxPixel)
         return cache.object(forKey: key)
     }
 
-    func loadThumbnail(for url: URL, maxPixel: CGFloat, completion: @escaping (NSImage?) -> Void) {
+    func bestCachedThumbnail(for url: URL, preferredMaxPixel: CGFloat) -> NSImage? {
+        let candidates: [CGFloat] = [preferredMaxPixel, 512, 360, 256, 96]
+        for size in candidates {
+            if let cached = cachedThumbnail(for: url, maxPixel: size) {
+                return cached
+            }
+        }
+        return nil
+    }
+
+    func loadThumbnail(for url: URL, kind: ShelfGroupKind = .images, maxPixel: CGFloat) async -> NSImage? {
+        if let cached = cachedThumbnail(for: url, maxPixel: maxPixel) {
+            return cached
+        }
+        switch kind {
+        case .videos:
+            let image = await generateVideoThumbnail(for: url, maxPixel: maxPixel)
+            if let image {
+                cache.setObject(image, forKey: cacheKey(for: url, maxPixel: maxPixel))
+            }
+            return image
+        default:
+            return await withCheckedContinuation { continuation in
+                queue.async { [weak self] in
+                    let image = self?.thumbnail(for: url, maxPixel: maxPixel)
+                    continuation.resume(returning: image)
+                }
+            }
+        }
+    }
+
+    func loadThumbnail(for url: URL, kind: ShelfGroupKind = .images, maxPixel: CGFloat, completion: @escaping (NSImage?) -> Void) {
         if let cached = cachedThumbnail(for: url, maxPixel: maxPixel) {
             completion(cached)
             return
         }
-        queue.async { [weak self] in
-            let image = self?.thumbnail(for: url, maxPixel: maxPixel)
-            DispatchQueue.main.async {
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let image = await self?.loadThumbnail(for: url, kind: kind, maxPixel: maxPixel)
+            await MainActor.run {
                 completion(image)
             }
         }
     }
 
     func thumbnail(for url: URL, maxPixel: CGFloat) -> NSImage? {
-        let key = "\(url.path)#\(Int(maxPixel))" as NSString
+        let key = cacheKey(for: url, maxPixel: maxPixel)
         if let cached = cache.object(forKey: key) {
             return cached
         }
@@ -216,6 +267,56 @@ final class ShelfThumbnailCache {
         let image = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
         cache.setObject(image, forKey: key)
         return image
+    }
+
+    private func cacheKey(for url: URL, maxPixel: CGFloat) -> NSString {
+        "\(url.path)#\(Int(maxPixel))" as NSString
+    }
+
+    private func generateVideoThumbnail(for url: URL, maxPixel: CGFloat) async -> NSImage? {
+        if let avImage = await generateAVVideoThumbnail(for: url, maxPixel: maxPixel) {
+            return avImage
+        }
+        return await generateQuickLookThumbnail(for: url, maxPixel: maxPixel)
+    }
+
+    private func generateAVVideoThumbnail(for url: URL, maxPixel: CGFloat) async -> NSImage? {
+        let asset = AVURLAsset(url: url)
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: maxPixel, height: maxPixel)
+        generator.requestedTimeToleranceBefore = .positiveInfinity
+        generator.requestedTimeToleranceAfter = .positiveInfinity
+
+        var targetTime = CMTime(seconds: 0.5, preferredTimescale: 600)
+        if let duration = try? await asset.load(.duration),
+           duration.isNumeric,
+           duration.seconds.isFinite,
+           duration.seconds > 0 {
+            targetTime = CMTime(seconds: min(1.0, duration.seconds * 0.1), preferredTimescale: 600)
+        }
+
+        if let cgImage = try? await generator.image(at: targetTime).image {
+            return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+        }
+        if targetTime != .zero, let cgImage = try? await generator.image(at: .zero).image {
+            return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+        }
+        return nil
+    }
+
+    private func generateQuickLookThumbnail(for url: URL, maxPixel: CGFloat) async -> NSImage? {
+        let request = QLThumbnailGenerator.Request(
+            fileAt: url,
+            size: CGSize(width: maxPixel, height: maxPixel),
+            scale: 1.0,
+            representationTypes: .thumbnail
+        )
+        guard let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) else {
+            return nil
+        }
+        let cgImage = representation.cgImage
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
     }
 }
 

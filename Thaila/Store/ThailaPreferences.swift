@@ -141,6 +141,8 @@ enum ThailaPreferences {
     static let dataDirectoryPathKey = "dataDirectoryPath"
     static let panelPositionKey = "panelPosition"
     static let panelScreenIDKey = "panelScreenID"
+    static let automaticallyCheckForUpdatesKey = "automaticallyCheckForUpdates"
+    static let lastUpdateCheckDateKey = "lastUpdateCheckDate"
     static let hotKeyDisplay = "⌃⌥⌘Space"
 
     static var showShelfOnLaunch: Bool {
@@ -255,6 +257,29 @@ enum ThailaPreferences {
                 UserDefaults.standard.set(newValue, forKey: panelScreenIDKey)
             } else {
                 UserDefaults.standard.removeObject(forKey: panelScreenIDKey)
+            }
+        }
+    }
+
+    static var automaticallyCheckForUpdates: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: automaticallyCheckForUpdatesKey) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: automaticallyCheckForUpdatesKey)
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: automaticallyCheckForUpdatesKey)
+        }
+    }
+
+    static var lastUpdateCheckDate: Date? {
+        get { UserDefaults.standard.object(forKey: lastUpdateCheckDateKey) as? Date }
+        set {
+            if let newValue {
+                UserDefaults.standard.set(newValue, forKey: lastUpdateCheckDateKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: lastUpdateCheckDateKey)
             }
         }
     }

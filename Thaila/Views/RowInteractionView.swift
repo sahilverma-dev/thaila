@@ -203,7 +203,7 @@ final class RowInteractionView: NSView, NSDraggingSource {
             let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
             let offset = CGFloat(min(index, 4)) * 3
             let dragImage = index < 5 ? item.previewImage(maxPixel: 256) : item.icon
-            let maxDimension: CGFloat = item.groupKind == .images ? 72 : 48
+            let maxDimension: CGFloat = item.supportsThumbnailPreview ? 72 : 48
             let dragSize = aspectFittedDragSize(for: dragImage, maxDimension: maxDimension)
             let originX = anchor.x - dragSize.width / 2 + offset
             let originY = anchor.y - dragSize.height / 2 + offset
@@ -422,7 +422,7 @@ final class GroupInteractionView: NSView, NSDraggingSource {
                 let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
                 let offset = CGFloat(min(index, 4)) * 4
                 let dragImage = index < 5 ? item.previewImage(maxPixel: 256) : item.icon
-                let maxDimension: CGFloat = item.groupKind == .images ? 72 : 48
+                let maxDimension: CGFloat = item.supportsThumbnailPreview ? 72 : 48
                 let dragSize = aspectFittedDragSize(for: dragImage, maxDimension: maxDimension)
                 let originX = dragAnchor.x - dragSize.width / 2 + offset
                 let originY = dragAnchor.y - dragSize.height / 2 + offset
